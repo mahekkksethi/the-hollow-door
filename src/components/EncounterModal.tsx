@@ -1,6 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Shuffle, ShieldAlert, CheckCircle2, Eye, HelpCircle, Handshake, ArrowRight, X } from 'lucide-react';
+import {
+  Sparkles,
+  Shuffle,
+  ShieldAlert,
+  CheckCircle2,
+  Eye,
+  HelpCircle,
+  Handshake,
+  ArrowRight,
+  X,
+  Flame,
+} from 'lucide-react';
 import { GhostMode, PublicDoorState, PublicGameSession } from '../types';
 import { sfx } from '../audio';
 
@@ -23,25 +34,117 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
   onNextLevel,
   onOpenGhostMode,
 }) => {
-  const [displayedDoors, setDisplayedDoors] = useState<PublicDoorState[]>(session.doors);
-  const [shufflingAnim, setShufflingAnim] = useState(false);
+  const [slotOrder, setSlotOrder] = useState<string[]>(() =>
+    [...session.doors]
+      .sort((a, b) => a.position - b.position)
+      .map((d) => d.door_id)
+  );
+  const [shuffleStepIdx, setShuffleStepIdx] = useState<number>(0);
+  const [isShuffling, setIsShuffling] = useState(false);
+  const [veiledIdentity, setVeiledIdentity] = useState(false);
+  const [lanternPeek, setLanternPeek] = useState(false);
   const [showMathHint, setShowMathHint] = useState(false);
 
-  // Animate step-by-step door swaps when Moving Doors shuffle!
+  const animatedRoundKeyRef = useRef<string>('');
+
+  const doorMap = useMemo(() => {
+    const map = new Map<string, PublicDoorState>();
+    session.doors.forEach((d) => map.set(d.door_id, d));
+    return map;
+  }, [session.doors]);
+
+  // Replay exact step-by-step pairwise permutation swaps when Moving Doors trigger!
   useEffect(() => {
-    setDisplayedDoors(session.doors);
+    const roundKey = `${session.session_id}:L${session.level.level_number}:${session.phase}`;
+
     if (
       session.phase === 'decide_stay_switch' &&
-      session.shuffle_history.length > 0
+      session.shuffle_history.length > 0 &&
+      animatedRoundKeyRef.current !== roundKey
     ) {
-      setShufflingAnim(true);
-      sfx.playDoorStone();
-      const timer = setTimeout(() => setShufflingAnim(false), 1100);
-      return () => clearTimeout(timer);
+      animatedRoundKeyRef.current = roundKey;
+      setLanternPeek(false);
+
+      // Reconstruct pre-shuffle slot positions by reversing shuffle_history
+      const posByDoor = new Map<string, number>();
+      session.doors.forEach((d) => posByDoor.set(d.door_id, d.position));
+
+      for (let i = session.shuffle_history.length - 1; i >= 0; i--) {
+        const sw = session.shuffle_history[i];
+        const pa = posByDoor.get(sw.door_a_id)!;
+        const pb = posByDoor.get(sw.door_b_id)!;
+        posByDoor.set(sw.door_a_id, pb);
+        posByDoor.set(sw.door_b_id, pa);
+      }
+
+      const initialSlots = [...session.doors]
+        .sort((a, b) => (posByDoor.get(a.door_id) ?? 0) - (posByDoor.get(b.door_id) ?? 0))
+        .map((d) => d.door_id);
+
+      setSlotOrder(initialSlots);
+      setVeiledIdentity(false);
+      setIsShuffling(true);
+      setShuffleStepIdx(0);
+
+      const timers: ReturnType<typeof setTimeout>[] = [];
+
+      // Pause 650ms so player clearly sees their chosen door + Ghost's revealed door, then veil & permute!
+      timers.push(
+        setTimeout(() => {
+          setVeiledIdentity(true);
+        }, 580)
+      );
+
+      let workingSlots = [...initialSlots];
+      session.shuffle_history.forEach((sw, idx) => {
+        timers.push(
+          setTimeout(() => {
+            const nextSlots = [...workingSlots];
+            const idxA = nextSlots.indexOf(sw.door_a_id);
+            const idxB = nextSlots.indexOf(sw.door_b_id);
+            if (idxA !== -1 && idxB !== -1) {
+              [nextSlots[idxA], nextSlots[idxB]] = [nextSlots[idxB], nextSlots[idxA]];
+            }
+            workingSlots = nextSlots;
+            sfx.playDoorStone();
+            setShuffleStepIdx(idx + 1);
+            setSlotOrder(nextSlots);
+          }, 700 + idx * 460)
+        );
+      });
+
+      timers.push(
+        setTimeout(() => {
+          setIsShuffling(false);
+        }, 750 + session.shuffle_history.length * 460)
+      );
+
+      return () => timers.forEach(clearTimeout);
+    } else {
+      setSlotOrder(
+        [...session.doors]
+          .sort((a, b) => a.position - b.position)
+          .map((d) => d.door_id)
+      );
+      if (session.phase !== 'decide_stay_switch') {
+        setVeiledIdentity(false);
+        setIsShuffling(false);
+      }
     }
-  }, [session.doors, session.phase, session.shuffle_history.length]);
+  }, [
+    session.session_id,
+    session.level.level_number,
+    session.phase,
+    session.doors,
+    session.shuffle_history,
+  ]);
 
   const initialDoor = session.doors.find((d) => d.door_id === session.initial_door_id);
+  const hideRunesForTracking =
+    veiledIdentity &&
+    !lanternPeek &&
+    session.phase === 'decide_stay_switch' &&
+    session.level.shuffles_doors;
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
@@ -65,7 +168,10 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
             </div>
             <h2 className="mt-1 font-display text-2xl text-slate-100">
               {session.phase === 'pick_initial' && 'Claim Your First Threshold'}
-              {session.phase === 'decide_stay_switch' && 'The Veil Parts — Stay or Switch?'}
+              {session.phase === 'decide_stay_switch' &&
+                (isShuffling
+                  ? `Thresholds Permuting... (Swap ${shuffleStepIdx}/${session.shuffle_history.length})`
+                  : 'The Veil Parts — Stay or Switch?')}
               {session.phase === 'resolved' && 'Threshold Unsealed'}
             </h2>
           </div>
@@ -110,23 +216,51 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           </div>
         </div>
 
-        {/* Shuffle Warning Banner */}
+        {/* Moving Doors Tracking Status Banner */}
         <AnimatePresence>
           {session.shuffle_history.length > 0 && session.phase === 'decide_stay_switch' && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              className="mt-3 flex items-center justify-between rounded-lg border border-fuchsia-800/50 bg-fuchsia-950/30 px-4 py-2 text-xs text-fuchsia-200"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-fuchsia-800/50 bg-fuchsia-950/30 px-4 py-2 text-xs text-fuchsia-200"
             >
               <span className="flex items-center gap-2">
-                <Shuffle className={`w-4 h-4 ${shufflingAnim ? 'animate-spin' : ''}`} />
-                Permutation Complete: Doors swapped positions {session.shuffle_history.length} times!
-                Your original door identity is{' '}
-                <strong className="text-amber-300">
-                  {initialDoor?.numeral} · {initialDoor?.title} ({initialDoor?.sigil})
-                </strong>{' '}
-                now standing in Slot #{(initialDoor?.position ?? 0) + 1}.
+                <Shuffle className={`w-4 h-4 ${isShuffling ? 'animate-spin' : ''}`} />
+                {isShuffling ? (
+                  <span>
+                    Keep your eyes on{' '}
+                    <strong className="text-amber-300">
+                      {initialDoor?.numeral} · {initialDoor?.title}
+                    </strong>{' '}
+                    as the stone monoliths permute!
+                  </span>
+                ) : hideRunesForTracking ? (
+                  <span>
+                    Runes veiled by stone dust after {session.shuffle_history.length} swaps! Track where{' '}
+                    <strong className="text-amber-300">{initialDoor?.numeral}</strong> moved—or raise your lantern to verify.
+                  </span>
+                ) : (
+                  <span>
+                    Lantern Sight active: Your original claim{' '}
+                    <strong className="text-amber-300">
+                      {initialDoor?.numeral} ({initialDoor?.sigil})
+                    </strong>{' '}
+                    now stands at Slot #{(initialDoor?.position ?? 0) + 1}.
+                  </span>
+                )}
               </span>
+
+              {!isShuffling && hideRunesForTracking && (
+                <button
+                  onClick={() => {
+                    sfx.playGhostChime();
+                    setLanternPeek(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-600/60 bg-amber-950/50 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/60 transition"
+                >
+                  <Flame className="w-3 h-3" /> Raise Lantern (Unveil Sigils)
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -134,21 +268,28 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
         {/* Doors Grid */}
         <div
           className={`mt-6 grid gap-4 ${
-            displayedDoors.length <= 3
+            slotOrder.length <= 3
               ? 'grid-cols-1 sm:grid-cols-3'
-              : displayedDoors.length === 4
+              : slotOrder.length === 4
               ? 'grid-cols-2 sm:grid-cols-4'
               : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
           }`}
         >
-          {displayedDoors.map((door) => {
+          {slotOrder.map((doorId, slotIdx) => {
+            const door = doorMap.get(doorId);
+            if (!door) return null;
+
             const isChoice = door.is_player_choice;
             const isRevealed = door.is_revealed;
             const isOpened = door.is_opened;
+            const veiled = hideRunesForTracking && !isRevealed && !isOpened;
 
             const canPickInitial = session.phase === 'pick_initial' && !busy;
             const canResolve =
-              session.phase === 'decide_stay_switch' && !isRevealed && !busy;
+              session.phase === 'decide_stay_switch' &&
+              !isRevealed &&
+              !busy &&
+              !isShuffling;
 
             let borderClass = 'border-slate-700/80 hover:border-purple-500/80';
             if (isOpened && door.outcome === 'prize') {
@@ -157,7 +298,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               borderClass = 'border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.28)]';
             } else if (isRevealed) {
               borderClass = 'border-slate-800/60 opacity-55';
-            } else if (isChoice) {
+            } else if (isChoice && !veiled) {
               borderClass = 'border-amber-500/90 shadow-[0_0_25px_rgba(245,158,11,0.2)]';
             }
 
@@ -165,12 +306,14 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               <motion.div
                 key={door.door_id}
                 layout
-                transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                transition={{ type: 'spring', stiffness: 250, damping: 25 }}
                 className={`relative flex flex-col items-center justify-between rounded-xl border bg-gradient-to-b from-[#171528] to-[#0b0a13] p-4 transition ${borderClass}`}
               >
                 <div className="w-full flex items-center justify-between text-[11px] font-mono text-slate-400">
-                  <span>SLOT #{door.position + 1}</span>
-                  <span className="text-slate-300 font-semibold">{door.numeral}</span>
+                  <span>SLOT #{slotIdx + 1}</span>
+                  <span className="text-slate-300 font-semibold">
+                    {veiled ? '???' : door.numeral}
+                  </span>
                 </div>
 
                 {/* Archway Illustration */}
@@ -204,7 +347,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   ) : (
                     <div className="flex flex-col items-center">
                       <span className="text-3xl text-purple-200 drop-shadow-[0_0_10px_rgba(192,132,252,0.65)]">
-                        {door.sigil}
+                        {veiled ? '❖' : door.sigil}
                       </span>
                     </div>
                   )}
@@ -212,16 +355,25 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
 
                 <div className="text-center">
                   <div className="font-display text-sm text-slate-100">
-                    {door.title}
+                    {veiled ? 'Shifted Monolith' : door.title}
                   </div>
-                  {isChoice && session.phase !== 'resolved' && (
+                  {!veiled && isChoice && session.phase !== 'resolved' && (
                     <div className="mt-1 text-[11px] font-medium text-amber-400">
-                      Initial Claim ({session.probabilities?.stay_fraction ?? `1/${displayedDoors.length}`})
+                      Initial Claim (
+                      {session.probabilities?.stay_fraction ?? `1/${slotOrder.length}`})
                     </div>
                   )}
-                  {!isChoice && !isRevealed && session.phase === 'decide_stay_switch' && (
-                    <div className="mt-1 text-[11px] font-medium text-purple-300">
-                      Unopened ({session.probabilities?.switch_fraction})
+                  {!veiled &&
+                    !isChoice &&
+                    !isRevealed &&
+                    session.phase === 'decide_stay_switch' && (
+                      <div className="mt-1 text-[11px] font-medium text-purple-300">
+                        Unopened ({session.probabilities?.switch_fraction})
+                      </div>
+                    )}
+                  {veiled && (
+                    <div className="mt-1 text-[11px] font-medium text-fuchsia-300/80">
+                      Identity Veiled
                     </div>
                   )}
                 </div>
@@ -241,6 +393,12 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                     </button>
                   )}
 
+                  {session.phase === 'decide_stay_switch' && isShuffling && !isRevealed && (
+                    <div className="w-full rounded-lg border border-fuchsia-900/50 bg-fuchsia-950/30 py-2 text-center text-[11px] text-fuchsia-300 animate-pulse">
+                      Shifting...
+                    </div>
+                  )}
+
                   {canResolve && (
                     <button
                       disabled={busy}
@@ -249,12 +407,18 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                         onResolveFinal(door.door_id);
                       }}
                       className={`w-full rounded-lg py-2 text-xs font-semibold uppercase tracking-wider transition ${
-                        isChoice
+                        veiled
+                          ? 'border border-purple-500/80 bg-purple-900/40 text-purple-100 hover:bg-purple-800/60'
+                          : isChoice
                           ? 'border border-amber-500/80 bg-amber-900/40 text-amber-100 hover:bg-amber-800/60'
                           : 'border border-emerald-500/80 bg-emerald-900/40 text-emerald-100 hover:bg-emerald-800/60'
                       }`}
                     >
-                      {isChoice ? `STAY (${door.numeral})` : `SWITCH → ${door.numeral}`}
+                      {veiled
+                        ? `Unseal Slot #${slotIdx + 1}`
+                        : isChoice
+                        ? `STAY (${door.numeral})`
+                        : `SWITCH → ${door.numeral}`}
                     </button>
                   )}
 
