@@ -6,24 +6,85 @@
   color-scheme: dark;
 }
 
-body {
+html,
+body,
+#root {
   margin: 0;
-  background: radial-gradient(circle at 50% 20%, #141124 0%, #07070b 70%);
-  font-family: 'Inter', sans-serif;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #050506;
+  color: #e4dccb;
+  font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
-/* Custom subtle dark scrollbar */
+/* Ancient carved stone & weathered bronze surface */
+.sanctum-slab {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 94, 0.07) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(22, 20, 18, 0.96) 0%, rgba(10, 9, 9, 0.98) 100%);
+  border: 1px solid rgba(140, 109, 70, 0.36);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(238, 214, 161, 0.12),
+    inset 0 0 40px rgba(0, 0, 0, 0.65);
+}
+
+.sanctum-inset {
+  background: linear-gradient(180deg, rgba(9, 8, 8, 0.88) 0%, rgba(15, 13, 12, 0.92) 100%);
+  border: 1px solid rgba(140, 109, 70, 0.22);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.bronze-hairline {
+  border-color: rgba(154, 120, 76, 0.32);
+}
+
+/* Ornamental corner ticks for ancient manuscript / plaque framing */
+.ornate-corners {
+  position: relative;
+}
+.ornate-corners::before,
+.ornate-corners::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: rgba(212, 175, 106, 0.55);
+}
+.ornate-corners::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1.5px solid rgba(212, 175, 106, 0.6);
+  border-left: 1.5px solid rgba(212, 175, 106, 0.6);
+}
+.ornate-corners::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1.5px solid rgba(212, 175, 106, 0.6);
+  border-right: 1.5px solid rgba(212, 175, 106, 0.6);
+}
+
+/* Subtle film/stone grain overlay */
+.stone-grain {
+  background-image: radial-gradient(rgba(228, 220, 203, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Understated dark bronze scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090f;
+  background: #080707;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2c2844;
-  border-radius: 3px;
+  background: #3d3226;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #6d28d9;
+  background: #8c6d46;
 }

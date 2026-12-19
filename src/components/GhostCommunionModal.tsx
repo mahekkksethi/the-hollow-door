@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Eye, HelpCircle, Handshake, Send, Sparkles, X, Check, AlertTriangle } from 'lucide-react';
+import { Eye, HelpCircle, Handshake, Send, X, Check, AlertTriangle } from 'lucide-react';
 import { GhostInteractResponse, GhostMode, PublicGameSession } from '../types';
 import { gameApi } from '../api';
 import { sfx } from '../audio';
+import { GhostApparitionPortrait } from './SanctumArt';
 
 interface GhostCommunionModalProps {
   session: PublicGameSession;
@@ -80,180 +81,182 @@ export const GhostCommunionModal: React.FC<GhostCommunionModalProps> = ({
   const activeBargain = session.active_bargain;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-sm p-4">
       <motion.div
-        initial={{ opacity: 0, y: 14, scale: 0.96 }}
+        initial={{ opacity: 0, y: 14, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-xl rounded-2xl border border-purple-800/60 bg-[#0d0b18] p-6 shadow-[0_0_90px_rgba(147,51,234,0.28)]"
+        className="sanctum-slab ornate-corners stone-grain w-full max-w-2xl p-6 sm:p-7"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-400" />
-            <h3 className="font-display text-lg text-purple-100">
-              Communion with The Ghost
-            </h3>
-            <span className="rounded-full border border-purple-800/50 bg-purple-950/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-300">
+        {/* Top Manuscript Header */}
+        <div className="flex items-center justify-between border-b bronze-hairline pb-3.5">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-[#9a784c]">
               {response?.source === 'gemini'
-                ? 'Gemini Live Narrative'
-                : session.ai_online
-                ? 'Gemini Ready'
-                : 'Hollow Lore Engine'}
-            </span>
+                ? 'Apparition of the Threshold · Live Oracle'
+                : 'Apparition of the Threshold · Sanctum Chronicle'}
+            </div>
+            <h3 className="font-display text-xl tracking-wide text-[#f3dfa8] mt-0.5">
+              Communion in the Dark
+            </h3>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+            className="border border-[#4a4138] bg-[#0e0c0b] p-1.5 text-[#a89f8d] hover:border-[#b8935e] hover:text-[#f3dfa8] transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        {/* Mode Seals */}
+        <div className="mt-4 grid grid-cols-3 gap-2.5 font-display text-xs uppercase tracking-[0.16em]">
           <button
             onClick={() => handleModeSwitch('whisper')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold uppercase tracking-wider border transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 border transition ${
               mode === 'whisper'
-                ? 'border-purple-500 bg-purple-900/50 text-purple-100'
-                : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200'
+                ? 'border-[#d4af6a] bg-[#241c12] text-[#f3dfa8]'
+                : 'border-[#342e28] bg-[#0f0d0c] text-[#8f8677] hover:text-[#e4dccb]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" /> Whisper
           </button>
           <button
             onClick={() => handleModeSwitch('riddle')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold uppercase tracking-wider border transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 border transition ${
               mode === 'riddle'
-                ? 'border-indigo-500 bg-indigo-900/50 text-indigo-100'
-                : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200'
+                ? 'border-[#d4af6a] bg-[#241c12] text-[#f3dfa8]'
+                : 'border-[#342e28] bg-[#0f0d0c] text-[#8f8677] hover:text-[#e4dccb]'
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" /> Riddle
           </button>
           <button
             onClick={() => handleModeSwitch('bargain')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold uppercase tracking-wider border transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 border transition ${
               mode === 'bargain'
-                ? 'border-amber-500 bg-amber-900/50 text-amber-100'
-                : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200'
+                ? 'border-[#b83239] bg-[#260e11] text-[#f3dfa8]'
+                : 'border-[#342e28] bg-[#0f0d0c] text-[#8f8677] hover:text-[#e4dccb]'
             }`}
           >
             <Handshake className="w-3.5 h-3.5" /> Bargain
           </button>
         </div>
 
-        {/* Ghost Dialogue Body */}
-        <div className="mt-5 min-h-[130px] rounded-xl border border-purple-900/40 bg-gradient-to-b from-purple-950/30 to-black/60 p-4">
-          {loading ? (
-            <div className="flex items-center justify-center h-28 text-sm italic text-purple-300 animate-pulse">
-              The Ghost gathers silver ash to speak...
-            </div>
-          ) : response ? (
-            <div className="space-y-3">
-              <p className="font-lore text-xl italic text-slate-100 leading-relaxed">
-                “{response.dialogue}”
-              </p>
-              <div className="text-xs text-purple-300/85 border-t border-purple-900/40 pt-2">
-                Omens: {response.subtle_clue}
+        {/* Portrait + Illuminated Manuscript Dialogue */}
+        <div className="mt-5 sanctum-inset p-5 min-h-[165px] flex flex-col sm:flex-row items-center sm:items-start gap-5">
+          <GhostApparitionPortrait mood={response?.mood} />
+
+          <div className="flex-1 w-full">
+            {loading ? (
+              <div className="flex items-center h-28 font-lore text-lg italic text-[#b8935e] animate-pulse">
+                Cold ash coils around the porcelain mask as the Ghost draws breath…
               </div>
+            ) : response ? (
+              <div className="space-y-3">
+                <p className="font-lore text-xl sm:text-2xl italic text-[#f3dfa8] leading-relaxed">
+                  “{response.dialogue}”
+                </p>
+                <div className="text-sm font-lore italic text-[#a89f8d] border-t border-[#342e28] pt-2">
+                  Omen: {response.subtle_clue}
+                </div>
 
-              {/* Riddle Interactive Block */}
-              {mode === 'riddle' && response.riddle_question && (
-                <div className="mt-3 rounded-lg border border-indigo-800/50 bg-indigo-950/30 p-3.5 space-y-2.5">
-                  <p className="text-xs font-medium text-indigo-100 leading-relaxed">
-                    {response.riddle_question}
-                  </p>
-                  <div className="space-y-1.5">
-                    {response.riddle_options.map((opt, idx) => {
-                      const isPicked = selectedRiddleIdx === idx;
-                      const isCorrect = idx === response.riddle_answer_index;
-                      let style =
-                        'border-slate-700 bg-slate-900/70 text-slate-200 hover:border-indigo-500';
-                      if (selectedRiddleIdx !== null) {
-                        if (isCorrect)
-                          style =
-                            'border-emerald-500 bg-emerald-950/60 text-emerald-200';
-                        else if (isPicked)
-                          style = 'border-red-500 bg-red-950/60 text-red-200';
-                      }
-                      return (
+                {/* Riddle Tablet */}
+                {mode === 'riddle' && response.riddle_question && (
+                  <div className="mt-3 border border-[#5e482d]/60 bg-[#14110e] p-4 space-y-3">
+                    <p className="font-lore text-base text-[#e4dccb] leading-relaxed">
+                      {response.riddle_question}
+                    </p>
+                    <div className="space-y-2">
+                      {response.riddle_options.map((opt, idx) => {
+                        const isPicked = selectedRiddleIdx === idx;
+                        const isCorrect = idx === response.riddle_answer_index;
+                        let style =
+                          'border-[#3d342b] bg-[#0c0b0a] text-[#e4dccb] hover:border-[#b8935e]';
+                        if (selectedRiddleIdx !== null) {
+                          if (isCorrect)
+                            style = 'border-[#d4af6a] bg-[#241c11] text-[#f3dfa8]';
+                          else if (isPicked)
+                            style = 'border-[#992228] bg-[#260e10] text-[#e06c75]';
+                        }
+                        return (
+                          <button
+                            key={idx}
+                            disabled={selectedRiddleIdx !== null}
+                            onClick={() => handleAnswerRiddle(idx)}
+                            className={`w-full text-left border px-3.5 py-2 font-lore text-base transition ${style}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedRiddleIdx !== null && (
+                      <div className="text-sm font-lore italic pt-1">
+                        {selectedRiddleIdx === response.riddle_answer_index ? (
+                          <span className="text-[#eed6a1] flex items-center gap-1.5">
+                            <Check className="w-4 h-4 text-[#d4af6a]" /> Spoken true. Warmth returns
+                            to your lungs (+Stamina & Score).
+                          </span>
+                        ) : (
+                          <span className="text-[#d17b80]">
+                            A dry laugh rattles behind the mask—count the remaining doors again.
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Blood Bargain Altar */}
+                {mode === 'bargain' && activeBargain && (
+                  <div className="mt-3 border border-[#7f1d22]/70 bg-[#180c0d] p-4 space-y-2">
+                    <div className="font-display text-sm tracking-wider uppercase text-[#f3dfa8]">
+                      {activeBargain.title}
+                    </div>
+                    <div className="font-mono text-xs text-[#e06c75]">
+                      TOLL: <strong>{activeBargain.cost_label}</strong>
+                    </div>
+                    <div className="font-mono text-xs text-[#d4af6a]">
+                      BOON: <strong>{activeBargain.reward_label}</strong>
+                    </div>
+
+                    {bargainError && (
+                      <div className="text-xs text-[#e06c75] flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" /> {bargainError}
+                      </div>
+                    )}
+
+                    {activeBargain.accepted ? (
+                      <div className="font-display text-xs uppercase tracking-widest text-[#d4af6a] pt-1">
+                        Covenant Sealed Upon This Depth
+                      </div>
+                    ) : activeBargain.declined ? (
+                      <div className="font-lore italic text-sm text-[#7d7466] pt-1">
+                        You turned away from this offering.
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3 pt-2">
                         <button
-                          key={idx}
-                          disabled={selectedRiddleIdx !== null}
-                          onClick={() => handleAnswerRiddle(idx)}
-                          className={`w-full text-left rounded-lg border px-3 py-2 text-xs transition ${style}`}
+                          onClick={() => handleBargain(true)}
+                          className="border border-[#c4343b] bg-[#450d10] hover:bg-[#5e1216] px-4 py-1.5 font-display text-xs uppercase tracking-widest text-[#f3dfa8] transition"
                         >
-                          {opt}
+                          Sign in Blood
                         </button>
-                      );
-                    })}
+                        <button
+                          onClick={() => handleBargain(false)}
+                          className="border border-[#4a4138] bg-[#12100e] hover:border-[#8c6d46] px-4 py-1.5 font-display text-xs uppercase tracking-widest text-[#a89f8d] transition"
+                        >
+                          Refuse
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {selectedRiddleIdx !== null && (
-                    <div className="text-xs font-medium pt-1">
-                      {selectedRiddleIdx === response.riddle_answer_index ? (
-                        <span className="text-emerald-400 flex items-center gap-1">
-                          <Check className="w-3.5 h-3.5" /> Answered true! Wisdom restores your breath (+Stamina & Score).
-                        </span>
-                      ) : (
-                        <span className="text-rose-400">
-                          The Ghost laughs softly—study the sample space more closely.
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Bargain Interactive Block */}
-              {mode === 'bargain' && activeBargain && (
-                <div className="mt-3 rounded-lg border border-amber-700/60 bg-amber-950/25 p-3.5 space-y-2">
-                  <div className="font-display text-sm text-amber-200">
-                    {activeBargain.title}
-                  </div>
-                  <div className="text-xs text-rose-300">
-                    Price: <strong>{activeBargain.cost_label}</strong>
-                  </div>
-                  <div className="text-xs text-emerald-300">
-                    Boon: <strong>{activeBargain.reward_label}</strong>
-                  </div>
-
-                  {bargainError && (
-                    <div className="text-xs text-red-400 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5" /> {bargainError}
-                    </div>
-                  )}
-
-                  {activeBargain.accepted ? (
-                    <div className="text-xs text-emerald-400 font-semibold pt-1">
-                      Pact Sealed on this Floor.
-                    </div>
-                  ) : activeBargain.declined ? (
-                    <div className="text-xs text-slate-400 pt-1">
-                      You spurned this altar's offer.
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 pt-2">
-                      <button
-                        onClick={() => handleBargain(true)}
-                        className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 transition"
-                      >
-                        Seal Blood Pact
-                      </button>
-                      <button
-                        onClick={() => handleBargain(false)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 transition"
-                      >
-                        Refuse
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : null}
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
 
-        {/* Optional Freeform Utterance to Ghost */}
+        {/* Freeform Question to the Ghost */}
         {mode === 'whisper' && (
           <form
             onSubmit={(e) => {
@@ -262,21 +265,21 @@ export const GhostCommunionModal: React.FC<GhostCommunionModalProps> = ({
               fetchGhost('whisper', customPrompt.trim());
               setCustomPrompt('');
             }}
-            className="mt-4 flex items-center gap-2"
+            className="mt-4 flex items-center gap-2.5"
           >
             <input
               type="text"
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="Speak to the Ghost (e.g. 'Should I trust my first door?')..."
-              className="flex-1 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-purple-600 focus:outline-none"
+              placeholder="Utter a question into the dark…"
+              className="flex-1 border border-[#4a4138] bg-[#090808] px-3.5 py-2 font-lore text-base text-[#e4dccb] placeholder:text-[#6e6659] focus:border-[#b8935e] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-1 rounded-lg bg-purple-700 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-600 transition"
+              className="inline-flex items-center gap-1.5 border border-[#8c6d46] bg-[#211a12] hover:bg-[#302519] px-4 py-2 font-display text-xs uppercase tracking-widest text-[#eed6a1] transition"
             >
-              <Send className="w-3.5 h-3.5" /> Ask
+              <Send className="w-3.5 h-3.5" /> Speak
             </button>
           </form>
         )}

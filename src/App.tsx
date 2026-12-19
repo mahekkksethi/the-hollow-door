@@ -1,33 +1,25 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Heart,
-  Zap,
   Sword,
   Shield,
-  Sparkles,
-  Trophy,
-  DoorOpen,
   Volume2,
   VolumeX,
-  BarChart3,
+  Compass,
   Pause,
   RotateCcw,
-  Backpack,
-  Eye,
 } from 'lucide-react';
 import { gameApi } from './api';
-import {
-  CombatActionType,
-  GhostMode,
-  PublicGameSession,
-} from './types';
-import { HollowCanvas, InteractTarget } from './game/HollowCanvas';
+import { CombatActionType, GhostMode, PublicGameSession } from './types';
+import { HollowCanvas } from './game/HollowCanvas';
 import { EncounterModal } from './components/EncounterModal';
 import { MonsterArena } from './components/MonsterArena';
 import { GhostCommunionModal } from './components/GhostCommunionModal';
 import { ProbabilityCodexModal } from './components/ProbabilityCodexModal';
+import { AncientDoorIllustration } from './components/SanctumArt';
 import { sfx } from './audio';
+
+const ROMAN_DEPTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 export const App: React.FC = () => {
   const [session, setSession] = useState<PublicGameSession | null>(null);
@@ -36,27 +28,88 @@ export const App: React.FC = () => {
   const [startLevelChoice, setStartLevelChoice] = useState(1);
 
   const [showEncounterModal, setShowEncounterModal] = useState(false);
+  const [focusedDoorId, setFocusedDoorId] = useState<string | null>(null);
   const [ghostModalMode, setGhostModalMode] = useState<GhostMode | null>(null);
   const [showCodex, setShowCodex] = useState(false);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [nearbyTarget, setNearbyTarget] = useState<InteractTarget | null>(null);
+
+  // Atmospheric screen feedback pulses & ephemeral Ghost whisper banner
+  const [screenFlash, setScreenFlash] = useState<'damage' | 'boon' | null>(null);
+  const [whisperVisible, setWhisperVisible] = useState(false);
+  const [chapterBanner, setChapterBanner] = useState<{ num: number; name: string; sub: string } | null>(
+    null,
+  );
+
+  const prevHpRef = useRef<number | null>(null);
+  const prevLevelRef = useRef<number | null>(null);
+  const prevGhostLineRef = useRef<string>('');
+
+  // Track HP changes, floor transitions, and new Ghost utterances for diegetic feedback
+  useEffect(() => {
+    if (!session) {
+      prevHpRef.current = null;
+      prevLevelRef.current = null;
+      return;
+    }
+
+    if (prevHpRef.current !== null) {
+      if (session.player.hp < prevHpRef.current) {
+        setScreenFlash('damage');
+        const t = setTimeout(() => setScreenFlash(null), 520);
+        prevHpRef.current = session.player.hp;
+        return () => clearTimeout(t);
+      } else if (session.player.hp > prevHpRef.current) {
+        setScreenFlash('boon');
+        const t = setTimeout(() => setScreenFlash(null), 600);
+        prevHpRef.current = session.player.hp;
+        return () => clearTimeout(t);
+      }
+    }
+    prevHpRef.current = session.player.hp;
+  }, [session?.player.hp]);
+
+  useEffect(() => {
+    if (!session) return;
+    if (prevLevelRef.current !== session.level.level_number) {
+      prevLevelRef.current = session.level.level_number;
+      setChapterBanner({
+        num: session.level.level_number,
+        name: session.level.name.replace(/^LEVEL \d+ — /, ''),
+        sub: session.level.subtitle,
+      });
+      const t = setTimeout(() => setChapterBanner(null), 2900);
+      return () => clearTimeout(t);
+    }
+  }, [session?.level.level_number]);
+
+  useEffect(() => {
+    if (!session?.ghost_line) return;
+    if (prevGhostLineRef.current !== session.ghost_line) {
+      prevGhostLineRef.current = session.ghost_line;
+      setWhisperVisible(true);
+      const t = setTimeout(() => setWhisperVisible(false), 6800);
+      return () => clearTimeout(t);
+    }
+  }, [session?.ghost_line]);
 
   const startNewRun = async (level = startLevelChoice) => {
     setBusy(true);
     setErrorBanner(null);
     try {
+      sfx.startAmbience();
       const next = await gameApi.startSession(level);
       sfx.playGhostChime();
       setSession(next);
       setShowEncounterModal(false);
+      setFocusedDoorId(null);
       setGhostModalMode(null);
       setPaused(false);
     } catch (err) {
       setErrorBanner(
         err instanceof Error
           ? err.message
-          : 'Backend unreachable. Ensure FastAPI is running on port 8000.'
+          : 'Sanctum unreachable. Ensure the FastAPI server is running.',
       );
     } finally {
       setBusy(false);
@@ -67,16 +120,10 @@ export const App: React.FC = () => {
     async (doorId: string) => {
       if (!session) return;
       sfx.playDoorStone();
-      if (session.phase === 'pick_initial') {
-        // Walking up to a specific door in Phaser and pressing E can open the trial modal
-        // or immediately claim if player clicks inside modal — opening the modal lets them see all doors clearly!
-        setShowEncounterModal(true);
-      } else {
-        setShowEncounterModal(true);
-      }
-      void doorId;
+      setFocusedDoorId(doorId);
+      setShowEncounterModal(true);
     },
-    [session]
+    [session],
   );
 
   const handleInteractPickup = useCallback(
@@ -86,6 +133,8 @@ export const App: React.FC = () => {
       try {
         const updated = await gameApi.collectPickup(session.session_id, pickupId);
         sfx.playRelicWin();
+        setScreenFlash('boon');
+        setTimeout(() => setScreenFlash(null), 500);
         setSession(updated);
       } catch (err) {
         setErrorBanner(err instanceof Error ? err.message : 'Interaction failed');
@@ -93,7 +142,7 @@ export const App: React.FC = () => {
         setBusy(false);
       }
     },
-    [session, busy]
+    [session, busy],
   );
 
   const handlePickInitialDoor = async (doorId: string) => {
@@ -103,7 +152,7 @@ export const App: React.FC = () => {
       const updated = await gameApi.pickInitialDoor(session.session_id, doorId);
       setSession(updated);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to pick door');
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to mark door');
     } finally {
       setBusy(false);
     }
@@ -114,17 +163,24 @@ export const App: React.FC = () => {
     setBusy(true);
     try {
       const updated = await gameApi.resolveFinalDoor(session.session_id, doorId);
+      const openedOutcome = updated.doors.find((d) => d.door_id === doorId)?.outcome;
       if (updated.phase === 'combat') {
         sfx.playHit(true);
+        setScreenFlash('damage');
+        setTimeout(() => setScreenFlash(null), 520);
         setShowEncounterModal(false);
-      } else if (
-        updated.doors.find((d) => d.door_id === doorId)?.outcome === 'prize'
-      ) {
+      } else if (openedOutcome === 'prize') {
         sfx.playRelicWin();
+        setScreenFlash('boon');
+        setTimeout(() => setScreenFlash(null), 700);
+      } else if (openedOutcome === 'trap') {
+        sfx.playHit(false);
+        setScreenFlash('damage');
+        setTimeout(() => setScreenFlash(null), 520);
       }
       setSession(updated);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to open door');
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to unseal door');
     } finally {
       setBusy(false);
     }
@@ -137,6 +193,8 @@ export const App: React.FC = () => {
       const updated = await gameApi.combatAction(session.session_id, action, itemId);
       if (updated.phase === 'resolved') {
         sfx.playRelicWin();
+        setScreenFlash('boon');
+        setTimeout(() => setScreenFlash(null), 650);
       }
       setSession(updated);
     } catch (err) {
@@ -151,9 +209,10 @@ export const App: React.FC = () => {
     setBusy(true);
     try {
       const updated = await gameApi.nextLevel(session.session_id);
-      sfx.playGhostChime();
+      sfx.playDoorStone();
       setSession(updated);
       setShowEncounterModal(false);
+      setFocusedDoorId(null);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Cannot descend yet');
     } finally {
@@ -180,95 +239,135 @@ export const App: React.FC = () => {
     setMuted(!muted);
   };
 
-  // Title Screen
+  // ============================================================================
+  // ATMOSPHERIC DARK-FANTASY TITLE SANCTUM
+  // ============================================================================
   if (!session) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(124,58,237,0.18),transparent_65%)]" />
+      <div className="relative h-screen w-screen overflow-y-auto bg-[#050506] flex flex-col items-center justify-center p-6 select-none">
+        {/* Warm subterranean candlelight & stone vignette */}
+        <div
+          className="pointer-events-none fixed inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 34%, rgba(184, 147, 94, 0.14) 0%, rgba(28, 22, 17, 0.35) 38%, rgba(5, 5, 6, 0.98) 78%)',
+          }}
+        />
 
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative z-10 max-w-2xl w-full rounded-3xl border border-purple-900/50 bg-[#0c0b14]/90 p-8 sm:p-10 text-center shadow-[0_0_100px_rgba(109,40,217,0.25)]"
+          transition={{ duration: 0.75 }}
+          className="relative z-10 max-w-4xl w-full flex flex-col items-center text-center"
         >
-          {/* Gothic Arch Emblem */}
-          <div className="mx-auto mb-5 flex h-20 w-16 items-center justify-center rounded-t-full border-2 border-purple-500/70 bg-gradient-to-b from-purple-950/70 to-[#07070c] shadow-[0_0_30px_rgba(139,92,246,0.35)]">
-            <span className="text-2xl text-purple-200">🜂</span>
+          {/* Three Physical Ancient Doors Standing in the Mist */}
+          <div className="flex items-end justify-center gap-3 sm:gap-8 mb-4 scale-90 sm:scale-100">
+            <div className="opacity-70 translate-y-2">
+              <AncientDoorIllustration
+                doorId="title-1"
+                title="Door of Ash"
+                sigil="🜂"
+                isChoice={false}
+                isRevealed={false}
+                isOpened={false}
+                veiled={false}
+                outcome={null}
+              />
+            </div>
+            <div className="drop-shadow-[0_0_35px_rgba(212,175,106,0.22)]">
+              <AncientDoorIllustration
+                doorId="title-2"
+                title="Door of Mirrors"
+                sigil="🜄"
+                isChoice={true}
+                isRevealed={false}
+                isOpened={false}
+                veiled={false}
+                outcome={null}
+              />
+            </div>
+            <div className="opacity-70 translate-y-2">
+              <AncientDoorIllustration
+                doorId="title-3"
+                title="Door of Bone"
+                sigil="🜁"
+                isChoice={false}
+                isRevealed={false}
+                isOpened={false}
+                veiled={false}
+                outcome={null}
+              />
+            </div>
           </div>
 
-          <p className="text-xs uppercase tracking-[0.35em] text-purple-400 font-semibold">
-            Psychological Probability Survival
+          <p className="font-display text-[11px] uppercase tracking-[0.42em] text-[#b8935e]">
+            Subterranean Trial of Conditional Fate
           </p>
-          <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold tracking-wider text-slate-100">
+
+          <h1 className="mt-2 font-ornate text-4xl sm:text-6xl font-bold tracking-[0.12em] text-transparent bg-clip-text bg-gradient-to-b from-[#f3dfa8] via-[#d4af6a] to-[#785c3a] drop-shadow-[0_6px_24px_rgba(0,0,0,0.9)]">
             THE HOLLOW DOOR
           </h1>
-          <p className="mt-4 font-lore text-xl italic text-slate-300 max-w-xl mx-auto">
-            “Behind one seal sleeps the Sanctuary Key. Behind the others wait ash, iron teeth, and a Ghost who counts your hesitations.”
+
+          <div className="my-3 h-px w-56 bg-gradient-to-r from-transparent via-[#8c6d46] to-transparent" />
+
+          <p className="font-lore text-xl sm:text-2xl italic text-[#c8beac] max-w-2xl leading-relaxed">
+            “Behind one arch rests the Sanctuary Key. Behind the others wait cold ash, iron snares,
+            and an apparition who weighs every hesitation of your lantern.”
           </p>
 
           {errorBanner && (
-            <div className="mt-4 rounded-xl border border-red-800 bg-red-950/60 px-4 py-2.5 text-xs text-red-200">
+            <div className="mt-4 border border-[#992228] bg-[#240d0f] px-4 py-2 text-sm text-[#e06c75]">
               {errorBanner}
             </div>
           )}
 
-          {/* Start Controls */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {/* Primary Carved Entry Seal */}
+          <div className="mt-7 flex flex-col sm:flex-row items-center gap-4">
             <button
               disabled={busy}
               onClick={() => startNewRun(startLevelChoice)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 px-7 py-3.5 text-sm font-semibold uppercase tracking-widest text-white hover:from-purple-600 hover:to-indigo-600 transition shadow-lg shadow-purple-950/70"
+              className="ornate-corners border border-[#d4af6a] bg-gradient-to-b from-[#2e2315] to-[#16110b] hover:from-[#3f301d] hover:to-[#1f1810] px-10 py-3.5 font-display text-sm uppercase tracking-[0.26em] text-[#f3dfa8] shadow-[0_12px_40px_rgba(0,0,0,0.85)] transition"
             >
-              <DoorOpen className="w-4 h-4" />
-              {busy ? 'Unsealing...' : 'Enter The Hollow'}
+              {busy ? 'Unsealing Stone…' : 'Enter The Hollow'}
             </button>
 
             <button
               onClick={() => setShowCodex(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-slate-200 hover:border-purple-500 transition"
+              className="inline-flex items-center gap-2 border border-[#4a4138] bg-[#110f0e]/90 hover:border-[#9a784c] px-5 py-3.5 font-display text-xs uppercase tracking-[0.2em] text-[#b8ae9c] hover:text-[#eed6a1] transition"
             >
-              <BarChart3 className="w-4 h-4 text-purple-400" />
-              Probability Codex
+              <Compass className="w-4 h-4 text-[#b8935e]" />
+              Astrolabe Codex
             </button>
           </div>
 
-          {/* Chapter / Depth Selector */}
-          <div className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400">
-            <span>Starting Depth:</span>
+          {/* Subtle Roman Numeral Depth Inscriptions */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs">
+            <span className="font-display uppercase tracking-[0.2em] text-[#7d7466] mr-1">
+              Descent Depth:
+            </span>
             {[
-              { lvl: 1, label: '1 · Beginning' },
-              { lvl: 2, label: '2 · Four Doors' },
-              { lvl: 3, label: '3 · Moving Doors' },
-              { lvl: 4, label: '4 · First Monster' },
-              { lvl: 5, label: '5 · The Bargain' },
+              { lvl: 1, numeral: 'I', label: 'The Beginning' },
+              { lvl: 2, numeral: 'II', label: 'Four Arches' },
+              { lvl: 3, numeral: 'III', label: 'Moving Stone' },
+              { lvl: 4, numeral: 'IV', label: 'First Blood' },
+              { lvl: 5, numeral: 'V', label: 'The Bargain' },
             ].map((opt) => (
               <button
                 key={opt.lvl}
                 onClick={() => setStartLevelChoice(opt.lvl)}
-                className={`rounded-md px-2.5 py-1 border text-[11px] transition ${
+                className={`px-3 py-1 border font-display tracking-wider transition ${
                   startLevelChoice === opt.lvl
-                    ? 'border-purple-500 bg-purple-950/70 text-purple-200 font-semibold'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200'
+                    ? 'border-[#b8935e] bg-[#241c12] text-[#f3dfa8]'
+                    : 'border-[#29241f] bg-[#0c0b0a]/80 text-[#7d7466] hover:text-[#c8beac]'
                 }`}
               >
-                {opt.label}
+                {opt.numeral} · {opt.label}
               </button>
             ))}
           </div>
 
-          <div className="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-5">
-            <div>
-              <strong className="text-slate-200">WASD / Arrows</strong> · Walk
-            </div>
-            <div>
-              <strong className="text-slate-200">E</strong> · Interact
-            </div>
-            <div>
-              <strong className="text-slate-200">Mouse</strong> · Decisions
-            </div>
-            <div>
-              <strong className="text-slate-200">ESC</strong> · Pause
-            </div>
+          <div className="mt-7 font-mono text-[11px] tracking-wider text-[#6e6659]">
+            WASD / ARROWS Walk Chamber &nbsp;·&nbsp; E Touch Doors & Relics &nbsp;·&nbsp; ESC Pause
           </div>
         </motion.div>
 
@@ -277,6 +376,9 @@ export const App: React.FC = () => {
     );
   }
 
+  // ============================================================================
+  // FULL-BLEED IN-GAME EXPERIENCE + MINIMAL DIEGETIC HUD
+  // ============================================================================
   const inputLocked =
     showEncounterModal ||
     ghostModalMode !== null ||
@@ -288,7 +390,7 @@ export const App: React.FC = () => {
   const hpPct = Math.max(0, Math.min(100, (session.player.hp / session.player.max_hp) * 100));
   const stamPct = Math.max(
     0,
-    Math.min(100, (session.player.stamina / session.player.max_stamina) * 100)
+    Math.min(100, (session.player.stamina / session.player.max_stamina) * 100),
   );
 
   const equipBonusAtk = session.player.inventory
@@ -298,203 +400,223 @@ export const App: React.FC = () => {
     .filter((i) => i.equipped || i.kind === 'relic')
     .reduce((acc, i) => acc + i.defence_bonus, 0);
 
+  const romanDepth =
+    ROMAN_DEPTHS[session.level.level_number - 1] ?? String(session.level.level_number);
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#07070b] text-slate-200 select-none overflow-hidden">
-      {/* Top Dark-Fantasy HUD */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-3 border-b border-purple-950/60 bg-[#0b0a12]/95 px-4 py-2.5">
-        {/* Level Title */}
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg border border-purple-800/60 bg-purple-950/50 px-2.5 py-1 font-display text-xs font-bold text-purple-200">
-            DEPTH {session.level.level_number}
-          </div>
-          <div>
-            <div className="font-display text-sm font-semibold text-slate-100 leading-tight">
-              {session.level.name}
+    <div className="relative h-screen w-screen overflow-hidden bg-[#050506] select-none">
+      {/* 1. Full-Screen Subterranean Phaser World */}
+      <HollowCanvas
+        session={session}
+        inputLocked={inputLocked}
+        onInteractDoor={handleInteractDoor}
+        onInteractGhost={() => setGhostModalMode('whisper')}
+        onInteractPickup={handleInteractPickup}
+        onInteractStairs={handleNextLevel}
+        onTogglePause={() => setPaused((p) => !p)}
+      />
+
+      {/* 2. Subtle Screen Edge Effect for Damage / Healing / Relics */}
+      <AnimatePresence>
+        {screenFlash && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="pointer-events-none fixed inset-0 z-20"
+            style={{
+              boxShadow:
+                screenFlash === 'damage'
+                  ? 'inset 0 0 110px rgba(153, 34, 40, 0.62)'
+                  : 'inset 0 0 100px rgba(212, 175, 106, 0.34)',
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* 3. Souls-Inspired Dark Chapter Arrival Overlay (fades away cleanly) */}
+      <AnimatePresence>
+        {chapterBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7 }}
+            className="pointer-events-none fixed inset-x-0 top-24 z-20 flex flex-col items-center text-center"
+          >
+            <div className="px-12 py-3 bg-gradient-to-r from-transparent via-black/80 to-transparent">
+              <div className="font-display text-xs uppercase tracking-[0.38em] text-[#b8935e]">
+                Depth {ROMAN_DEPTHS[chapterBanner.num - 1] ?? chapterBanner.num}
+              </div>
+              <div className="font-display text-2xl sm:text-3xl tracking-[0.2em] text-[#f3dfa8] mt-0.5">
+                {chapterBanner.name}
+              </div>
+              <div className="mx-auto mt-1.5 h-px w-48 bg-gradient-to-r from-transparent via-[#8c6d46] to-transparent" />
+              <div className="font-lore italic text-sm text-[#a89f8d] mt-1">{chapterBanner.sub}</div>
             </div>
-            <div className="text-[11px] text-slate-400">{session.level.subtitle}</div>
-          </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 4. Minimal Top-Left Diegetic Vitals (Never blocks environment) */}
+      <div className="pointer-events-none fixed top-4 left-4 z-20 flex items-start gap-2.5">
+        {/* Tarnished Bronze Rank Seal */}
+        <div
+          title={`Pilgrim Rank ${session.player.level} · Score ${session.player.score}`}
+          className="pointer-events-auto w-9 h-9 rotate-45 border border-[#9a784c]/80 bg-[#0d0b0a]/90 flex items-center justify-center shadow-lg"
+        >
+          <span className="-rotate-45 font-display text-xs font-bold text-[#eed6a1]">
+            {session.player.level}
+          </span>
         </div>
 
-        {/* Vitals & Stats */}
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Health */}
-          <div className="w-32">
-            <div className="flex items-center justify-between text-[11px] font-mono text-rose-300">
-              <span className="flex items-center gap-1">
-                <Heart className="w-3 h-3 fill-rose-500 text-rose-500" /> HP
-              </span>
-              <span>
-                {session.player.hp}/{session.player.max_hp}
-              </span>
-            </div>
-            <div className="mt-0.5 h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+        <div className="space-y-1.5 pt-0.5">
+          {/* Tapered Crimson Vitality Bar */}
+          <div className="flex items-center gap-2">
+            <div className="w-40 sm:w-48 h-[7px] bg-[#090808]/90 border border-[#5e482d]/70 overflow-hidden shadow">
               <div
-                className="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-300"
+                className="h-full bg-gradient-to-r from-[#6e171c] via-[#992228] to-[#c4343b] transition-all duration-300"
                 style={{ width: `${hpPct}%` }}
               />
             </div>
+            <span className="font-mono text-[10px] text-[#c8beac]/80 drop-shadow">
+              {session.player.hp}
+            </span>
           </div>
 
-          {/* Stamina */}
-          <div className="w-32">
-            <div className="flex items-center justify-between text-[11px] font-mono text-sky-300">
-              <span className="flex items-center gap-1">
-                <Zap className="w-3 h-3 fill-sky-400 text-sky-400" /> STAM
-              </span>
-              <span>
-                {session.player.stamina}/{session.player.max_stamina}
-              </span>
-            </div>
-            <div className="mt-0.5 h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+          {/* Tapered Aged-Gold Endurance Bar */}
+          <div className="flex items-center gap-2">
+            <div className="w-32 sm:w-36 h-[5px] bg-[#090808]/90 border border-[#4a3d2d]/70 overflow-hidden shadow">
               <div
-                className="h-full bg-gradient-to-r from-sky-600 to-cyan-400 transition-all duration-300"
+                className="h-full bg-gradient-to-r from-[#785c3a] to-[#d4af6a] transition-all duration-300"
                 style={{ width: `${stamPct}%` }}
               />
             </div>
-          </div>
-
-          {/* Combat & Score Pills */}
-          <div className="hidden md:flex items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-mono">
-            <span className="flex items-center gap-1 text-red-300" title="Effective Attack">
-              <Sword className="w-3.5 h-3.5" /> {session.player.attack + equipBonusAtk}
-            </span>
-            <span className="text-slate-700">|</span>
-            <span className="flex items-center gap-1 text-indigo-300" title="Effective Defence">
-              <Shield className="w-3.5 h-3.5" /> {session.player.defence + equipBonusDef}
-            </span>
-            <span className="text-slate-700">|</span>
-            <span className="flex items-center gap-1 text-amber-300" title="Score">
-              <Trophy className="w-3.5 h-3.5" /> {session.player.score}
+            <span className="font-mono text-[10px] text-[#a89f8d]/75 drop-shadow">
+              {session.player.stamina}
             </span>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setShowEncounterModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-purple-700/70 bg-purple-900/50 px-3 py-1.5 text-xs font-semibold text-purple-100 hover:bg-purple-800/70 transition"
-            >
-              <DoorOpen className="w-3.5 h-3.5" />
-              {session.phase === 'resolved' ? 'Floor Cleared' : 'Doors Trial'}
-            </button>
-
-            <button
-              onClick={() => setGhostModalMode('whisper')}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-purple-200 hover:border-purple-500 transition"
-              title="Commune with The Ghost"
-            >
-              <Eye className="w-3.5 h-3.5" /> Ghost
-            </button>
-
-            <button
-              onClick={() => setShowCodex(true)}
-              className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-300 hover:text-purple-300 transition"
-              title="Probability Codex"
-            >
-              <BarChart3 className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={toggleMute}
-              className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-300 hover:text-white transition"
-              title={muted ? 'Unmute Audio' : 'Mute Audio'}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            <button
-              onClick={() => setPaused((p) => !p)}
-              className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-300 hover:text-white transition"
-              title="Pause (ESC)"
-            >
-              <Pause className="w-4 h-4" />
-            </button>
+          {/* Whisper-quiet combat & score etching */}
+          <div className="flex items-center gap-2.5 font-mono text-[10px] text-[#a89f8d]/80 drop-shadow">
+            <span className="flex items-center gap-0.5">
+              <Sword className="w-2.5 h-2.5 text-[#b8935e]" />
+              {session.player.attack + equipBonusAtk}
+            </span>
+            <span className="flex items-center gap-0.5">
+              <Shield className="w-2.5 h-2.5 text-[#8c6d46]" />
+              {session.player.defence + equipBonusDef}
+            </span>
+            <span className="text-[#d4af6a]/85">✦ {session.player.score}</span>
           </div>
         </div>
-      </header>
+      </div>
 
+      {/* 5. Minimal Top-Right Depth Inscription & Understated Controls */}
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-3">
+        <div className="pointer-events-none hidden sm:block text-right">
+          <div className="font-display text-[11px] tracking-[0.24em] text-[#d4af6a]/90 drop-shadow">
+            DEPTH {romanDepth}
+          </div>
+          <div className="font-lore italic text-xs text-[#a89f8d]/80">
+            {session.phase === 'resolved'
+              ? 'Spiral Stair Unsealed'
+              : session.level.name.replace(/^LEVEL \d+ — /, '')}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setShowCodex(true)}
+            className="w-8 h-8 border border-[#4a4138]/70 bg-[#0b0a09]/80 text-[#a89f8d] hover:border-[#b8935e] hover:text-[#f3dfa8] flex items-center justify-center transition"
+            title="Astrolabe Codex"
+          >
+            <Compass className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={toggleMute}
+            className="w-8 h-8 border border-[#4a4138]/70 bg-[#0b0a09]/80 text-[#a89f8d] hover:border-[#b8935e] hover:text-[#f3dfa8] flex items-center justify-center transition"
+            title={muted ? 'Unmute Ambience' : 'Mute Ambience'}
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5 text-[#c4343b]" /> : <Volume2 className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            onClick={() => setPaused((p) => !p)}
+            className="w-8 h-8 border border-[#4a4138]/70 bg-[#0b0a09]/80 text-[#a89f8d] hover:border-[#b8935e] hover:text-[#f3dfa8] flex items-center justify-center transition"
+            title="Pause (ESC)"
+          >
+            <Pause className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* 6. Compact Bottom-Left Satchel Item Slots */}
+      {session.player.inventory.length > 0 && (
+        <div className="fixed bottom-4 left-4 z-20 flex items-center gap-1.5">
+          {session.player.inventory.map((item) => {
+            const symbol =
+              item.kind === 'weapon' ? '⚔' : item.kind === 'consumable' ? '⚱' : '◈';
+            return (
+              <button
+                key={item.id}
+                disabled={busy}
+                onClick={() => handleUseItem(item.id)}
+                title={`${item.name} — ${item.description}${
+                  item.kind === 'consumable' ? ` (Click: +${item.heal_amount} HP)` : ''
+                }`}
+                className={`group relative w-10 h-10 border flex flex-col items-center justify-center transition ${
+                  item.equipped
+                    ? 'border-[#d4af6a] bg-[#1f1912]/90 text-[#f3dfa8]'
+                    : 'border-[#4a4138]/80 bg-[#0c0b0a]/85 text-[#c8beac] hover:border-[#b8935e]'
+                }`}
+              >
+                <span className="text-sm leading-none">{symbol}</span>
+                {item.kind === 'consumable' && (
+                  <span className="font-mono text-[8px] text-[#d4af6a] mt-0.5">
+                    +{item.heal_amount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 7. Ephemeral Diegetic Ghost Whisper (Fades cleanly, never a dashboard footer) */}
+      <AnimatePresence>
+        {whisperVisible && !inputLocked && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.45 }}
+            onClick={() => setWhisperVisible(false)}
+            className="pointer-events-auto cursor-pointer fixed bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-xl w-[90vw] px-6 py-2.5 bg-gradient-to-r from-transparent via-[#090808]/92 to-transparent text-center"
+          >
+            <p className="font-lore italic text-lg text-[#eed6a1]/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+              “{session.ghost_line}”
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Error Notice */}
       {errorBanner && (
-        <div className="z-30 bg-red-950/90 border-b border-red-800 px-4 py-1.5 text-center text-xs text-red-200 flex items-center justify-center gap-3">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 border border-[#992228] bg-[#1d0b0d]/95 px-4 py-1.5 text-xs text-[#e06c75] flex items-center gap-3 shadow-xl">
           <span>{errorBanner}</span>
-          <button onClick={() => setErrorBanner(null)} className="underline">
+          <button onClick={() => setErrorBanner(null)} className="underline text-[#f3dfa8]">
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Main Walkable Phaser 3 Viewport */}
-      <main className="relative flex-1 min-h-0 px-3 py-2 flex items-center justify-center">
-        <HollowCanvas
-          session={session}
-          inputLocked={inputLocked}
-          onInteractDoor={handleInteractDoor}
-          onInteractGhost={() => setGhostModalMode('whisper')}
-          onInteractPickup={handleInteractPickup}
-          onInteractStairs={handleNextLevel}
-          onTogglePause={() => setPaused((p) => !p)}
-          onNearbyChange={setNearbyTarget}
-        />
-
-        {/* Mouse-accessible contextual prompt pill */}
-        {nearbyTarget && !inputLocked && (
-          <button
-            onClick={() => {
-              if (nearbyTarget.type === 'door') handleInteractDoor(nearbyTarget.id);
-              else if (nearbyTarget.type === 'ghost') setGhostModalMode('whisper');
-              else if (nearbyTarget.type === 'pickup') handleInteractPickup(nearbyTarget.id);
-              else if (nearbyTarget.type === 'stairs') handleNextLevel();
-            }}
-            className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 rounded-full border border-purple-500/80 bg-[#0e0c1a]/95 px-5 py-2 text-xs font-semibold text-purple-100 shadow-lg hover:bg-purple-900/70 transition"
-          >
-            {nearbyTarget.label} (Click or Press E)
-          </button>
-        )}
-      </main>
-
-      {/* Bottom Ghost Whisper & Satchel Bar */}
-      <footer className="z-20 border-t border-purple-950/60 bg-[#0b0a12]/95 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        {/* Live Ghost Whisper */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-          <p className="font-lore text-base italic text-purple-100/90 truncate">
-            “{session.ghost_line}”
-          </p>
-        </div>
-
-        {/* Persistent Inventory Quick-Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-          <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-slate-400 shrink-0">
-            <Backpack className="w-3.5 h-3.5" /> Satchel:
-          </span>
-          {session.player.inventory.map((item) => (
-            <button
-              key={item.id}
-              disabled={busy}
-              onClick={() => handleUseItem(item.id)}
-              title={`${item.description}${
-                item.kind === 'consumable' ? ' (Click to consume)' : ''
-              }`}
-              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] transition ${
-                item.equipped
-                  ? 'border-amber-600/70 bg-amber-950/40 text-amber-200'
-                  : item.kind === 'consumable'
-                  ? 'border-purple-800/70 bg-purple-950/40 text-purple-200 hover:bg-purple-900/60'
-                  : 'border-slate-800 bg-slate-900/70 text-slate-300'
-              }`}
-            >
-              {item.name}
-              {item.equipped && ' [Equipped]'}
-              {item.kind === 'consumable' && ` (+${item.heal_amount} HP)`}
-            </button>
-          ))}
-        </div>
-      </footer>
-
-      {/* Modals */}
+      {/* Immersive In-World Overlays */}
       <AnimatePresence>
         {showEncounterModal && (
           <EncounterModal
             session={session}
+            focusedDoorId={focusedDoorId}
             busy={busy}
             onClose={() => setShowEncounterModal(false)}
             onPickInitial={handlePickInitialDoor}
@@ -506,11 +628,7 @@ export const App: React.FC = () => {
       </AnimatePresence>
 
       {session.phase === 'combat' && session.active_monster && (
-        <MonsterArena
-          session={session}
-          busy={busy}
-          onAction={handleCombatAction}
-        />
+        <MonsterArena session={session} busy={busy} onAction={handleCombatAction} />
       )}
 
       {ghostModalMode && (
@@ -524,76 +642,97 @@ export const App: React.FC = () => {
 
       {showCodex && <ProbabilityCodexModal onClose={() => setShowCodex(false)} />}
 
-      {/* Pause Modal */}
+      {/* Pause Overlay */}
       {paused && session.phase !== 'game_over' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-purple-900/60 bg-[#0d0c16] p-6 text-center space-y-4">
-            <h3 className="font-display text-2xl text-slate-100">THE HOLLOW PAUSED</h3>
-            <div className="text-xs text-slate-400 space-y-1 font-mono">
-              <div>Floors Cleared: {session.player.floors_cleared}</div>
-              <div>
-                Stays: {session.player.stays_count} · Switches:{' '}
-                {session.player.switches_count}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-sm p-4">
+          <div className="sanctum-slab ornate-corners w-full max-w-sm p-7 text-center space-y-5">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9a784c]">
+                Depth {romanDepth}
               </div>
-              <div>Character Rank: {session.player.level}</div>
+              <h3 className="font-display text-2xl tracking-wider text-[#f3dfa8] mt-1">
+                LANTERN RESTED
+              </h3>
             </div>
-            <div className="flex flex-col gap-2.5 pt-2">
+
+            <div className="sanctum-inset p-3.5 font-mono text-xs text-[#a89f8d] space-y-1">
+              <div>Depths Cleared: {session.player.floors_cleared}</div>
+              <div>
+                Held Vow: {session.player.stays_count} · Switched: {session.player.switches_count}
+              </div>
+              <div>Sanctuary Keys: {session.player.prizes_found}</div>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
               <button
                 onClick={() => setPaused(false)}
-                className="w-full rounded-xl bg-purple-700 py-2.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-purple-600 transition"
+                className="w-full border border-[#d4af6a] bg-[#261d12] hover:bg-[#362919] py-2.5 font-display text-xs uppercase tracking-[0.2em] text-[#f3dfa8] transition"
               >
-                Resume Exploration
+                Lift Lantern
               </button>
               <button
                 onClick={() => startNewRun(1)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-200 hover:bg-slate-800 transition"
+                className="w-full inline-flex items-center justify-center gap-1.5 border border-[#5e482d] bg-[#14110e] hover:border-[#b8935e] py-2.5 font-display text-xs uppercase tracking-[0.18em] text-[#c8beac] transition"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Restart from Depth 1
+                <RotateCcw className="w-3.5 h-3.5" /> Anew from Depth I
               </button>
               <button
                 onClick={() => setSession(null)}
-                className="w-full rounded-xl border border-slate-800 py-2 text-xs text-slate-400 hover:text-white transition"
+                className="w-full py-2 font-lore italic text-base text-[#8f8677] hover:text-[#e4dccb] transition"
               >
-                Return to Title Screen
+                Forsake Run & Return to Threshold
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Game Over / Death Screen */}
+      {/* Death / Extinguished Screen */}
       {session.phase === 'game_over' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-md p-4">
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-md rounded-2xl border border-red-900/70 bg-[#110a10] p-7 text-center shadow-[0_0_90px_rgba(220,38,38,0.3)]"
+            className="sanctum-slab ornate-corners w-full max-w-md p-8 text-center border-[#7f1d22]"
           >
-            <p className="text-xs uppercase tracking-[0.3em] text-red-400">
-              Lantern Extinguished
+            <p className="font-display text-[11px] uppercase tracking-[0.36em] text-[#c4343b]">
+              Flame Extinguished
             </p>
-            <h2 className="mt-2 font-display text-3xl text-slate-100">
+            <h2 className="mt-2 font-display text-3xl tracking-widest text-[#f3dfa8]">
               CLAIMED BY THE HOLLOW
             </h2>
-            <p className="mt-3 text-sm text-slate-300">{session.round_summary}</p>
-            <p className="mt-2 font-lore text-lg italic text-purple-200/90">
+            <div className="mx-auto my-3 h-px w-40 bg-gradient-to-r from-transparent via-[#7f1d22] to-transparent" />
+            <p className="font-lore text-base text-[#c8beac]">{session.round_summary}</p>
+            <p className="mt-2 font-lore text-xl italic text-[#eed6a1]">
               “{session.ghost_line}”
             </p>
 
-            <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-800 bg-black/50 p-4 font-mono text-xs text-left">
-              <div>Final Score: <strong className="text-amber-300">{session.player.score}</strong></div>
-              <div>Depths Cleared: <strong className="text-white">{session.player.floors_cleared}</strong></div>
-              <div>Keys Found: <strong className="text-emerald-300">{session.player.prizes_found}</strong></div>
-              <div>Monsters Slain: <strong className="text-red-300">{session.player.monsters_slain}</strong></div>
-              <div>Stayed: <strong className="text-slate-200">{session.player.stays_count}</strong></div>
-              <div>Switched: <strong className="text-slate-200">{session.player.switches_count}</strong></div>
+            <div className="mt-5 grid grid-cols-2 gap-2.5 sanctum-inset p-4 font-mono text-xs text-left text-[#a89f8d]">
+              <div>
+                Score: <strong className="text-[#f3dfa8]">{session.player.score}</strong>
+              </div>
+              <div>
+                Depths: <strong className="text-[#e4dccb]">{session.player.floors_cleared}</strong>
+              </div>
+              <div>
+                Keys: <strong className="text-[#d4af6a]">{session.player.prizes_found}</strong>
+              </div>
+              <div>
+                Slain: <strong className="text-[#e06c75]">{session.player.monsters_slain}</strong>
+              </div>
+              <div>
+                Stayed: <strong className="text-[#e4dccb]">{session.player.stays_count}</strong>
+              </div>
+              <div>
+                Switched: <strong className="text-[#e4dccb]">{session.player.switches_count}</strong>
+              </div>
             </div>
 
             <button
               onClick={() => startNewRun(1)}
-              className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 py-3 text-xs font-semibold uppercase tracking-widest text-white hover:bg-red-600 transition"
+              className="mt-6 w-full inline-flex items-center justify-center gap-2 border border-[#c4343b] bg-[#3b0d10] hover:bg-[#521216] py-3 font-display text-xs uppercase tracking-[0.22em] text-[#f3dfa8] transition"
             >
-              <RotateCcw className="w-4 h-4" /> Begin Another Descent
+              <RotateCcw className="w-4 h-4" /> Awaken at Depth I
             </button>
           </motion.div>
         </div>

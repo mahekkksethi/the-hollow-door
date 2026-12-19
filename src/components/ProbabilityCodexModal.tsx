@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { BarChart3, Play, X } from 'lucide-react';
+import { Compass, Play, X } from 'lucide-react';
 import { gameApi } from '../api';
 import { SimulationResponse } from '../types';
 
@@ -27,38 +27,39 @@ export const ProbabilityCodexModal: React.FC<ProbabilityCodexModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-sm p-4">
       <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
+        initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-xl rounded-2xl border border-slate-800 bg-[#0d0c16] p-6 shadow-2xl"
+        className="sanctum-slab ornate-corners stone-grain w-full max-w-xl p-6 sm:p-7"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-purple-400" />
-            <h3 className="font-display text-lg text-slate-100">
-              Codex of the Hollow — Live Monte Carlo Simulator
+        <div className="flex items-center justify-between border-b bronze-hairline pb-3">
+          <div className="flex items-center gap-2.5">
+            <Compass className="w-4 h-4 text-[#d4af6a]" />
+            <h3 className="font-display text-lg tracking-wide text-[#f3dfa8]">
+              Treatise of the Astrolabe — Empirical Proof
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="border border-[#4a4138] bg-[#0e0c0b] p-1.5 text-[#a89f8d] hover:text-[#f3dfa8]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="mt-3 text-xs text-slate-300 leading-relaxed">
-          Verify the backend probability engine empirically across thousands of simulated rounds.
-          In an informed Monty Hall trial with <strong>N</strong> doors and{' '}
-          <strong>k</strong> revealed empty thresholds, Staying wins{' '}
-          <code>1/N</code> while Switching wins{' '}
-          <code>(N - 1) / [N · (N - 1 - k)]</code>.
+        <p className="mt-3 font-lore text-base text-[#c8beac] leading-relaxed">
+          Test the Sanctum’s probability engine across thousands of live trials. With{' '}
+          <strong className="text-[#f3dfa8]">N</strong> sealed arches and{' '}
+          <strong className="text-[#f3dfa8]">k</strong> barren doors knowingly unsealed by the
+          Ghost, holding your initial seal yields <code className="font-mono text-xs text-[#d4af6a]">1/N</code>,
+          whereas forsaking it yields{' '}
+          <code className="font-mono text-xs text-[#f3dfa8]">(N - 1) / [N · (N - 1 - k)]</code>.
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <label className="block text-xs text-slate-400">
-            Total Doors (N): <strong className="text-white">{doors}</strong>
+        <div className="mt-5 grid grid-cols-2 gap-4 sanctum-inset p-4">
+          <label className="block font-display text-xs uppercase tracking-wider text-[#a89f8d]">
+            Sealed Arches (N): <strong className="text-[#f3dfa8]">{doors}</strong>
             <input
               type="range"
               min={3}
@@ -69,18 +70,18 @@ export const ProbabilityCodexModal: React.FC<ProbabilityCodexModalProps> = ({
                 setDoors(n);
                 if (reveals > n - 2) setReveals(n - 2);
               }}
-              className="mt-1 w-full accent-purple-500"
+              className="mt-2 w-full accent-[#b8935e]"
             />
           </label>
-          <label className="block text-xs text-slate-400">
-            Host Reveals (k): <strong className="text-white">{reveals}</strong>
+          <label className="block font-display text-xs uppercase tracking-wider text-[#a89f8d]">
+            Unsealed Voids (k): <strong className="text-[#f3dfa8]">{reveals}</strong>
             <input
               type="range"
               min={1}
               max={Math.max(1, doors - 2)}
               value={reveals}
               onChange={(e) => setReveals(Number(e.target.value))}
-              className="mt-1 w-full accent-purple-500"
+              className="mt-2 w-full accent-[#b8935e]"
             />
           </label>
         </div>
@@ -88,30 +89,30 @@ export const ProbabilityCodexModal: React.FC<ProbabilityCodexModalProps> = ({
         <button
           disabled={running}
           onClick={handleRunSim}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-purple-700 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-purple-600 transition"
+          className="mt-4 inline-flex items-center gap-2 border border-[#b8935e] bg-[#241c12] hover:bg-[#332718] px-5 py-2 font-display text-xs uppercase tracking-[0.18em] text-[#f3dfa8] transition"
         >
           <Play className="w-3.5 h-3.5" />
-          {running ? 'Simulating 6,000 Trials...' : 'Run 6,000 Backend Trials'}
+          {running ? 'Casting 6,000 Trials…' : 'Cast 6,000 Sanctum Trials'}
         </button>
 
         {simResult && (
-          <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs">
-            <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 p-3">
-              <div className="text-amber-300 font-semibold">STAY STRATEGY</div>
-              <div className="mt-1 text-lg text-white">
+          <div className="mt-5 grid grid-cols-2 gap-3 font-mono text-xs">
+            <div className="sanctum-inset p-3.5">
+              <div className="font-display tracking-wider text-[#a89f8d]">HOLD VOW (STAY)</div>
+              <div className="mt-1 text-xl text-[#d4af6a]">
                 {(simResult.stay_win_rate * 100).toFixed(1)}%
               </div>
-              <div className="text-[11px] text-slate-400">
-                Theory: {(simResult.theoretical_stay * 100).toFixed(1)}%
+              <div className="text-[11px] text-[#7d7466]">
+                Exact Theory: {(simResult.theoretical_stay * 100).toFixed(1)}%
               </div>
             </div>
-            <div className="rounded-lg border border-emerald-900/40 bg-emerald-950/20 p-3">
-              <div className="text-emerald-300 font-semibold">SWITCH STRATEGY</div>
-              <div className="mt-1 text-lg text-white">
+            <div className="sanctum-inset p-3.5 border-[#b8935e]/50">
+              <div className="font-display tracking-wider text-[#eed6a1]">FORSAKE (SWITCH)</div>
+              <div className="mt-1 text-xl text-[#f3dfa8]">
                 {(simResult.switch_win_rate * 100).toFixed(1)}%
               </div>
-              <div className="text-[11px] text-slate-400">
-                Theory: {(simResult.theoretical_switch * 100).toFixed(1)}%
+              <div className="text-[11px] text-[#a89f8d]">
+                Exact Theory: {(simResult.theoretical_switch * 100).toFixed(1)}%
               </div>
             </div>
           </div>
