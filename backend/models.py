@@ -219,6 +219,10 @@ class GhostInteractResponse(BaseModel):
     source: Literal["gemini", "fallback"]
 
 
+class RiddleOutcomeRequest(BaseModel):
+    correct: bool = True
+
+
 class SimulationRequest(BaseModel):
     num_doors: int = Field(default=3, ge=3, le=10)
     reveal_count: int = Field(default=1, ge=1, le=8)

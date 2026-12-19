@@ -53,9 +53,9 @@ class LevelConfig:
     non_prize_pool: list[DoorOutcomeType]
     shuffles_doors: bool = False
     shuffle_swaps_count: int = 0
-    has_monsters: bool = False
+    has_monsters: bool = True
     has_bargain: bool = False
-    ambient_tint: str = "#7c3aed"
+    ambient_tint: str = "#b8935e"
     corridor_width: int = 920
     corridor_height: int = 560
     intro_narration: str = ""
@@ -85,12 +85,12 @@ MONSTER_STALKER = MonsterTemplate(
     name="Hollow Stalker",
     title="Hound of the False Threshold",
     silhouette="stalker",
-    hp=48,
-    attack=13,
+    hp=54,
+    attack=15,
     defence=4,
     agility=8,
-    xp_reward=35,
-    score_reward=140,
+    xp_reward=40,
+    score_reward=150,
 )
 
 MONSTER_SENTINEL = MonsterTemplate(
@@ -98,38 +98,38 @@ MONSTER_SENTINEL = MonsterTemplate(
     name="Weeping Sentinel",
     title="Armor of Forgotten Oaths",
     silhouette="sentinel",
-    hp=68,
-    attack=16,
+    hp=76,
+    attack=18,
     defence=7,
-    agility=6,
-    xp_reward=50,
-    score_reward=200,
+    agility=7,
+    xp_reward=55,
+    score_reward=220,
 )
 
 MONSTER_CHOIR = MonsterTemplate(
     id="choir_of_teeth",
     name="Choir of Teeth",
-    title="Dissonant Remnant",
+    title="Dissonant Reliquary Horror",
     silhouette="choir",
-    hp=82,
-    attack=19,
-    defence=6,
+    hp=94,
+    attack=21,
+    defence=7,
     agility=10,
-    xp_reward=70,
-    score_reward=260,
+    xp_reward=75,
+    score_reward=290,
 )
 
 MONSTER_WARDEN = MonsterTemplate(
     id="abyssal_warden",
     name="Abyssal Warden",
-    title="Keeper of the Sixth Seal",
+    title="Executioner of the Sixth Seal",
     silhouette="warden",
-    hp=105,
-    attack=22,
-    defence=9,
-    agility=11,
-    xp_reward=95,
-    score_reward=340,
+    hp=118,
+    attack=25,
+    defence=10,
+    agility=12,
+    xp_reward=105,
+    score_reward=380,
 )
 
 
@@ -139,20 +139,20 @@ DEFAULT_BARGAINS: list[BargainTemplate] = [
         title="Pact of the Pierced Veil",
         cost_type="hp",
         cost_amount=18,
-        cost_label="Sacrifice 18 HP",
+        cost_label="Bleed 18 Vitality",
         reward_type="extra_reveal",
-        reward_label="The Ghost reveals +1 additional false door this floor",
-        ghost_pitch="Bleed a little upon the threshold, wanderer, and I shall extinguish one more lie before you choose.",
+        reward_label="The Ghost banishes +1 extra false door on this floor",
+        ghost_pitch="Spill warm blood upon the astrolabe, pilgrim, and I shall chain one more monster's door shut before you choose.",
     ),
     BargainTemplate(
         offer_id="breath_for_steel",
         title="Covenant of Pale Iron",
         cost_type="stamina",
-        cost_amount=15,
-        cost_label="Drain 15 Stamina",
+        cost_amount=18,
+        cost_label="Surrender 18 Endurance",
         reward_type="silver_blade",
-        reward_label="Receive Moonlit Rapier (+7 ATK, +2 LCK)",
-        ghost_pitch="Your breath grows ragged anyway. Lend me your warmth, and take the blade the last pilgrim dropped.",
+        reward_label="Equip Moonlit Rapier (+7 ATK, +2 LCK)",
+        ghost_pitch="Your dirk is notched iron. Lend me your breath, and take the silver rapier the last mathematician died holding.",
     ),
     BargainTemplate(
         offer_id="fortune_for_flesh",
@@ -161,8 +161,8 @@ DEFAULT_BARGAINS: list[BargainTemplate] = [
         cost_amount=2,
         cost_label="Forfeit 2 Luck",
         reward_type="full_restore",
-        reward_label="Restore +45 HP, +30 Stamina & gain Aegis Ward (+4 DEF)",
-        ghost_pitch="Surrender a sliver of destiny. In return, I stitch your wounds with silver thread.",
+        reward_label="Heal +45 HP, +30 Endurance & gain Aegis Ward (+4 DEF)",
+        ghost_pitch="Give me two grains of your destiny, and I shall stitch your torn cloak and mend your ribs.",
     ),
 ]
 
@@ -171,89 +171,95 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
     1: LevelConfig(
         level_number=1,
         name="LEVEL 1 — THE BEGINNING",
-        subtitle="Three Stationary Doors · Classical Monty Hall",
+        subtitle="Three Arches · 1 Sanctuary Key · 2 Starving Stalkers",
         num_doors=3,
         reveal_count=1,
-        non_prize_pool=["empty", "empty"],
+        non_prize_pool=["monster", "monster"],
         shuffles_doors=False,
         shuffle_swaps_count=0,
-        has_monsters=False,
+        has_monsters=True,
         has_bargain=False,
-        ambient_tint="#7c3aed",
+        ambient_tint="#b8935e",
         intro_narration=(
-            "Cold flagstoneshum beneath your boots. Ahead stand three runic doors—one hides the Sanctuary Key, "
-            "two open only onto ash. Choose a door, listen as the Ghost unveils a hollow path, and decide: Stay or Switch."
+            "Three iron-bound doors bar your escape. One holds the Sanctuary Key; behind the other two, "
+            "Hollow Stalkers claw at the timber. Mark a door, watch which beast I banish, and choose wisely—wrong doors draw blood."
         ),
+        monsters=[MONSTER_STALKER],
     ),
     2: LevelConfig(
         level_number=2,
-        name="LEVEL 2 — MORE THAN THREE",
-        subtitle="Four Doors · Shifting Odds & Hidden Caches",
+        name="LEVEL 2 — FOUR ARCHES OF IRON",
+        subtitle="Four Doors · Blood Bargains & Lurking Beasts",
         num_doors=4,
         reveal_count=1,
-        non_prize_pool=["empty", "empty", "cache"],
+        non_prize_pool=["monster", "monster", "trap"],
         shuffles_doors=False,
         shuffle_swaps_count=0,
-        has_monsters=False,
-        has_bargain=False,
-        ambient_tint="#6366f1",
+        has_monsters=True,
+        has_bargain=True,
+        ambient_tint="#9a784c",
         intro_narration=(
-            "The corridor widens. Four monoliths now bar your ascent. With one false door unveiled, "
-            "how much probability flows into each remaining threshold?"
+            "Four arches loom above the astrolabe: one Key, two beasts, and an iron Blood-Snare. "
+            "Speak with me to solve an Omen Riddle or sign a Blood Pact before testing 3/8 odds."
         ),
+        monsters=[MONSTER_STALKER, MONSTER_SENTINEL],
+        bargains=DEFAULT_BARGAINS,
     ),
     3: LevelConfig(
         level_number=3,
         name="LEVEL 3 — THE MOVING DOORS",
-        subtitle="Permutation Trial · Track Identity Beyond Position",
+        subtitle="Shifting Monoliths · Lose the Sigil, Wake the Sentinel",
         num_doors=3,
         reveal_count=1,
-        non_prize_pool=["empty", "trap"],
-        shuffles_doors=True,
-        shuffle_swaps_count=4,
-        has_monsters=False,
-        has_bargain=False,
-        ambient_tint="#a855f7",
-        intro_narration=(
-            "Stone grinds against stone. In this chamber, doors refuse to keep their places. "
-            "Remember the sigil you claimed—probability belongs to the door's identity, never where it stands."
-        ),
-    ),
-    4: LevelConfig(
-        level_number=4,
-        name="LEVEL 4 — THE FIRST ENCOUNTER",
-        subtitle="Blood in the Dark · Monsters Behind False Doors",
-        num_doors=4,
-        reveal_count=1,
-        non_prize_pool=["monster", "monster", "cache"],
-        shuffles_doors=False,
-        shuffle_swaps_count=0,
-        has_monsters=True,
-        has_bargain=False,
-        ambient_tint="#dc2626",
-        intro_narration=(
-            "Claws scrape behind carved oak. False thresholds no longer forgive—something hungry waits in the dark. "
-            "Gather supplies in the hall before testing fate."
-        ),
-        monsters=[MONSTER_STALKER, MONSTER_SENTINEL],
-    ),
-    5: LevelConfig(
-        level_number=5,
-        name="LEVEL 5 — THE BARGAIN",
-        subtitle="Five Doors · Blood Pacts & Strategic Sacrifices",
-        num_doors=5,
-        reveal_count=1,
-        non_prize_pool=["monster", "trap", "empty", "cache"],
+        non_prize_pool=["monster", "monster"],
         shuffles_doors=True,
         shuffle_swaps_count=4,
         has_monsters=True,
         has_bargain=True,
-        ambient_tint="#d97706",
+        ambient_tint="#d4af6a",
         intro_narration=(
-            "Five towering seals surround the Ghost's altar. Before the veil parts, the Ghost offers a pact—"
-            "every certainty in the Hollow carries a price."
+            "Stone grinds on stone! After I banish one beast, the arches physically trade places in the dust. "
+            "Track your rune—for an armored Weeping Sentinel waits behind the false seal."
+        ),
+        monsters=[MONSTER_SENTINEL],
+        bargains=DEFAULT_BARGAINS,
+    ),
+    4: LevelConfig(
+        level_number=4,
+        name="LEVEL 4 — GAUNTLET OF THORNS",
+        subtitle="Four Shuffling Doors · Sentinels & Blood-Snares",
+        num_doors=4,
+        reveal_count=1,
+        non_prize_pool=["monster", "monster", "trap"],
+        shuffles_doors=True,
+        shuffle_swaps_count=5,
+        has_monsters=True,
+        has_bargain=True,
+        ambient_tint="#992228",
+        intro_narration=(
+            "Four monoliths grind across the dais while chains rattle behind the oak. "
+            "Scavenge the reliquary and time your Iron Ward if a Sentinel breaks loose."
         ),
         monsters=[MONSTER_SENTINEL, MONSTER_CHOIR],
+        bargains=DEFAULT_BARGAINS,
+    ),
+    5: LevelConfig(
+        level_number=5,
+        name="LEVEL 5 — THE BARGAIN",
+        subtitle="Five Shuffling Doors · Choir of Teeth & Sacrificial Pacts",
+        num_doors=5,
+        reveal_count=1,
+        non_prize_pool=["monster", "monster", "trap", "monster"],
+        shuffles_doors=True,
+        shuffle_swaps_count=5,
+        has_monsters=True,
+        has_bargain=True,
+        ambient_tint="#c4343b",
+        intro_narration=(
+            "Five towering seals encircle the altar, four of them lethal. "
+            "Without a Blood Pact or Omen Riddle to narrow the dark, even switching leaves peril in your path."
+        ),
+        monsters=[MONSTER_CHOIR, MONSTER_WARDEN],
         bargains=DEFAULT_BARGAINS,
     ),
 }
@@ -264,28 +270,27 @@ def get_level_config(level_number: int) -> LevelConfig:
     if level_number in LEVEL_CONFIGS:
         return LEVEL_CONFIGS[level_number]
 
-    # Level 6+ procedural scaling — THE DEEP HOLLOW
     num_doors = min(6, 5 + (level_number - 6) // 2)
     reveal_count = 2
     non_prize_count = num_doors - 1
-    base_pool: list[DoorOutcomeType] = ["monster", "monster", "trap", "cache", "empty"]
+    base_pool: list[DoorOutcomeType] = ["monster", "monster", "trap", "monster", "cache"]
     pool = [base_pool[i % len(base_pool)] for i in range(non_prize_count)]
 
     return LevelConfig(
         level_number=level_number,
         name=f"LEVEL {level_number} — THE DEEP HOLLOW",
-        subtitle=f"{num_doors} Shuffling Doors · {reveal_count} Reveals · Abyssal Peril",
+        subtitle=f"{num_doors} Shuffling Arches · {reveal_count} Reveals · Warden's Abyss",
         num_doors=num_doors,
         reveal_count=reveal_count,
         non_prize_pool=pool,
         shuffles_doors=True,
-        shuffle_swaps_count=min(7, 4 + (level_number - 5)),
+        shuffle_swaps_count=min(7, 5 + (level_number - 5)),
         has_monsters=True,
         has_bargain=True,
-        ambient_tint="#9333ea",
+        ambient_tint="#992228",
         intro_narration=(
-            f"Depth {level_number} of the Hollow. Architecture bends inward; {num_doors} ancient seals hum with malice, "
-            f"and the Ghost unveils {reveal_count} voids before permuting space itself."
+            f"Depth {level_number}. Six seals groan under the Abyssal Warden's weight; "
+            f"every error in tracking or probability is paid in lifeblood."
         ),
         monsters=[MONSTER_CHOIR, MONSTER_WARDEN],
         bargains=DEFAULT_BARGAINS,
@@ -293,7 +298,7 @@ def get_level_config(level_number: int) -> LevelConfig:
 
 
 def build_level_pickups(level_number: int) -> list[ExplorePickup]:
-    """Generate interactive environmental objects in the walkable Phaser corridor."""
+    """Generate interactive environmental objects in the walkable Phaser chamber."""
     pickups: list[ExplorePickup] = [
         ExplorePickup(
             pickup_id=f"L{level_number}_lore",
@@ -301,7 +306,7 @@ def build_level_pickups(level_number: int) -> list[ExplorePickup]:
             kind="lore",
             x=250,
             y=415,
-            description="An eroded tablet recording the fates of previous mathematicians.",
+            description="An ancient obelisk carved by fallen pilgrims with survival tallies.",
         ),
         ExplorePickup(
             pickup_id=f"L{level_number}_chest",
@@ -309,10 +314,10 @@ def build_level_pickups(level_number: int) -> list[ExplorePickup]:
             kind="chest",
             x=670,
             y=415,
-            description="A silver-bound coffer holding provisions for the trial ahead.",
+            description="An iron-strapped coffer holding steel, wards, or healing phials.",
         ),
     ]
-    if level_number >= 3:
+    if level_number >= 2:
         pickups.append(
             ExplorePickup(
                 pickup_id=f"L{level_number}_shrine",
@@ -320,7 +325,7 @@ def build_level_pickups(level_number: int) -> list[ExplorePickup]:
                 kind="shrine",
                 x=460,
                 y=445,
-                description="Warmth lingers in the embers, restoring breath and resolve.",
+                description=" consecrated ember cauldron restoring Vitality and Endurance.",
             )
         )
     return pickups

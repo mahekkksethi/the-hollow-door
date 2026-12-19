@@ -6,7 +6,7 @@ import random
 from typing import Optional
 import uuid
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -43,6 +43,7 @@ from backend.models import (
     ProbabilityBreakdown,
     PublicGameSession,
     ResolveDoorRequest,
+    RiddleOutcomeRequest,
     RoundPhase,
     ShuffleSwap,
     SimulationRequest,
@@ -232,29 +233,52 @@ def collect_pickup(session_id: str, req: CollectPickupRequest) -> PublicGameSess
         session.ghost_line = notes[(lvl - 1) % len(notes)]
         check_level_up(session.player, session.combat_log)
     elif pickup.kind == "chest":
-        session.player.score += 45
-        if lvl == 3 or lvl == 4:
+        session.player.score += 50
+        if lvl == 2:
+            blade = InventoryItem(
+                id="threshold_sabre_L2",
+                name="Threshold Sabre",
+                kind="weapon",
+                description="Heavy bronze-hilted sabre (+5 ATK, +1 DEF).",
+                attack_bonus=5,
+                defence_bonus=1,
+                equipped=True,
+            )
+            for existing in session.player.inventory:
+                if existing.kind == "weapon":
+                    existing.equipped = False
+            session.player.inventory.append(blade)
+            session.ghost_line = "Claimed Threshold Sabre (+5 ATK, +1 DEF) from the Tarnished Reliquary!"
+        elif lvl in (3, 4):
             item = InventoryItem(
                 id=f"warding_buckler_L{lvl}",
                 name="Ashen Buckler",
                 kind="relic",
-                description="Iron boss salvaged from the corridor (+2 DEF, +1 LCK).",
-                defence_bonus=2,
+                description="Iron boss salvaged from the corridor (+3 DEF, +1 LCK).",
+                defence_bonus=3,
                 luck_bonus=1,
             )
-            session.player.inventory.append(item)
-            session.ghost_line = "Found Ashen Buckler (+2 DEF, +1 LCK) inside the Tarnished Reliquary!"
+            potion = InventoryItem(
+                id=f"vial_L{lvl}_{uuid.uuid4().hex[:4]}",
+                name="Crimson Phial",
+                kind="consumable",
+                description="Restores 35 HP and 20 Endurance.",
+                heal_amount=35,
+                stamina_amount=20,
+            )
+            session.player.inventory.extend([item, potion])
+            session.ghost_line = "Claimed Ashen Buckler (+3 DEF, +1 LCK) and a Crimson Phial from the Reliquary!"
         else:
             potion = InventoryItem(
                 id=f"vial_L{lvl}_{uuid.uuid4().hex[:4]}",
                 name="Crimson Phial",
                 kind="consumable",
-                description="Restores 35 HP and 20 Stamina.",
+                description="Restores 35 HP and 20 Endurance.",
                 heal_amount=35,
                 stamina_amount=20,
             )
             session.player.inventory.append(potion)
-            session.ghost_line = "Found a Crimson Phial (+35 HP, +20 Stamina) inside the Tarnished Reliquary!"
+            session.ghost_line = "Found a Crimson Phial (+35 HP, +20 Endurance) inside the Tarnished Reliquary!"
     elif pickup.kind == "shrine":
         session.player.hp = min(session.player.max_hp, session.player.hp + 20)
         session.player.stamina = min(session.player.max_stamina, session.player.stamina + 25)
@@ -462,27 +486,31 @@ def resolve_final_door(session_id: str, req: ResolveDoorRequest) -> PublicGameSe
         session.ghost_mood = "cryptic"
 
     elif outcome == "trap":
-        dmg = 16 + lvl * 2
+        dmg = 16 + lvl * 3
         session.player.hp = max(0, session.player.hp - dmg)
         session.player.xp += 15
         if session.player.hp <= 0:
             session.phase = "game_over"
             session.round_summary = (
-                f"You {decision_word} into {chosen.numeral} · {chosen.title}—obsidian needles spring from the arch (-{dmg} HP). "
+                f"You {decision_word} into {chosen.numeral} · {chosen.title}—iron spikes erupt from the arch (-{dmg} HP). "
                 f"Your journey ends in the Hollow."
             )
             session.ghost_line = "A mathematical tragedy written in iron."
             session.ghost_mood = "ominous"
         else:
-            session.player.floors_cleared += 1
-            session.phase = "resolved"
-            prize_door = next(d for d in session.doors if d.hidden_outcome == "prize")
-            session.round_summary = (
-                f"You {decision_word} into {chosen.numeral} · {chosen.title} and triggered a Weeping Ward (-{dmg} HP)! "
-                f"The Relic rested behind {prize_door.numeral}. Wounded, you force open the lower grate."
+            # Blood-Snare alarm wakes a threshold beast—no free pass for picking wrong!
+            templates = session.level_config.monsters or [MONSTER_STALKER]
+            tmpl = random.choice(templates)
+            monster = spawn_monster(tmpl, session.player)
+            session.active_monster = monster
+            session.phase = "combat"
+            session.combat_log = [
+                f"BLOOD-SNARE TRIGGERED! Iron needles gash you for -{dmg} HP—and the alarm bell wakes a {monster.name}!"
+            ]
+            session.ghost_line = (
+                f"The snare drew blood (-{dmg} HP) and summoned {monster.name}! Fight or flee for your life!"
             )
-            session.ghost_line = "Mind the threshold's teeth, wanderer."
-            session.ghost_mood = "unsettling"
+            session.ghost_mood = "ominous"
 
     elif outcome == "monster":
         templates = session.level_config.monsters or [MONSTER_STALKER]
@@ -583,16 +611,52 @@ def interact_with_ghost(session_id: str, req: GhostInteractRequest) -> GhostInte
 
 
 @app.post("/api/session/{session_id}/riddle-reward", response_model=PublicGameSession)
-def claim_riddle_reward(session_id: str) -> PublicGameSession:
+def claim_riddle_reward(
+    session_id: str,
+    req: Optional[RiddleOutcomeRequest] = Body(default=None),
+) -> PublicGameSession:
     session = _get_session(session_id)
-    if not session.riddle_bonus_claimed:
-        session.riddle_bonus_claimed = True
-        session.player.stamina = min(session.player.max_stamina, session.player.stamina + 12)
-        session.player.xp += 15
-        session.player.score += 50
+    if session.riddle_bonus_claimed:
+        return session.to_public(GHOST.is_ai_configured)
+
+    session.riddle_bonus_claimed = True
+    is_correct = True if req is None else req.correct
+
+    if is_correct:
+        session.player.stamina = min(session.player.max_stamina, session.player.stamina + 16)
+        session.player.xp += 20
+        session.player.score += 65
         check_level_up(session.player, session.combat_log)
-        session.ghost_line = "Sharp mind! Your clarity restores +12 Stamina, +15 XP, and +50 Score."
-        session.ghost_mood = "amused"
+
+        # Grant real Omen Sight: mark one unopened non-prize door so the riddle pays off directly in gameplay!
+        false_unopened = [
+            d
+            for d in session.doors
+            if d.hidden_outcome != "prize"
+            and not d.is_revealed
+            and not d.is_opened
+            and not d.revealed_hint
+        ]
+        omen_note = ""
+        if false_unopened:
+            marked = random.choice(false_unopened)
+            marked.revealed_hint = "Omen: Beast / Snare Within"
+            omen_note = f" I have etched a Blood Omen upon {marked.numeral} ({marked.title})—no Key sleeps there!"
+
+        session.ghost_line = (
+            f"Answered true! (+16 Endurance, +65 Score).{omen_note}"
+        )
+        session.ghost_mood = "merciful"
+    else:
+        hp_toll = min(max(0, session.player.hp - 1), 10)
+        stam_toll = min(session.player.stamina, 8)
+        session.player.hp -= hp_toll
+        session.player.stamina -= stam_toll
+        session.ghost_line = (
+            f"False calculus! The stone exacts its blood-tithe (-{hp_toll} HP, -{stam_toll} Endurance)."
+        )
+        session.ghost_mood = "ominous"
+
     return session.to_public(GHOST.is_ai_configured)
 
 

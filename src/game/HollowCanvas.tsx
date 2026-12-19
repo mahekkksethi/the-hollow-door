@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import { ExplorePickup, PublicDoorState, PublicGameSession } from '../types';
 import { sfx } from '../audio';
+import { registerSanctumSprites } from './SanctumSprites';
 
 export interface InteractTarget {
   type: 'door' | 'ghost' | 'pickup' | 'stairs';
@@ -48,8 +49,13 @@ function hash2d(x: number, y: number): number {
 class HollowExploreScene extends Phaser.Scene {
   private player!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
   private playerShadow!: Phaser.GameObjects.Ellipse;
-  private lanternWarmGlow!: Phaser.GameObjects.Arc;
-  private lanternCoreGlow!: Phaser.GameObjects.Arc;
+  private lanternWarmGlow!: Phaser.GameObjects.Image;
+  private lanternCoreGlow!: Phaser.GameObjects.Image;
+  private ghostSprite!: Phaser.GameObjects.Image;
+  private walkAnimTimer = 0;
+  private walkFrameIdx = 0;
+  private ghostAnimTimer = 0;
+  private ghostFrameIdx = 0;
   private lanternLagX = 740;
   private lanternLagY = 785;
 
@@ -139,29 +145,35 @@ class HollowExploreScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#050506');
 
     this.createProceduralTextures();
+    registerSanctumSprites(this);
     this.buildUndergroundArchitecture();
 
-    // Player ground shadow & warm lantern bloom
+    // Player ground shadow & smooth feathered radial lantern bloom (NO hard circle edges!)
     this.playerShadow = this.add
-      .ellipse(740, 804, 34, 13, 0x000000, 0.65)
+      .ellipse(740, 812, 38, 14, 0x000000, 0.68)
       .setDepth(19);
 
     this.lanternWarmGlow = this.add
-      .circle(740, 790, 175, 0xd99b43, 0.085)
+      .image(740, 790, 'tex_glow_amber')
+      .setDisplaySize(380, 380)
+      .setAlpha(0.55)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(28);
 
     this.lanternCoreGlow = this.add
-      .circle(740, 790, 58, 0xf6d38c, 0.11)
+      .image(740, 790, 'tex_glow_gold')
+      .setDisplaySize(135, 135)
+      .setAlpha(0.45)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(28);
 
-    // Pilgrim Sprite
-    this.player = this.physics.add.sprite(740, 790, 'tex_pilgrim');
+    // Multi-frame Dark-Fantasy Pilgrim Sprite
+    this.player = this.physics.add.sprite(740, 790, 'tex_pilgrim_0');
+    this.player.setDisplaySize(76, 76);
     this.player.setDepth(21);
     this.player.setCollideWorldBounds(true);
-    this.player.body.setSize(24, 22);
-    this.player.body.setOffset(16, 28);
+    this.player.body.setSize(28, 24);
+    this.player.body.setOffset(34, 54);
 
     this.physics.add.collider(this.player, this.walls);
 
@@ -700,41 +712,21 @@ class HollowExploreScene extends Phaser.Scene {
     this.staticLights.push({ x: 648, y: 820, radius: 115, intensity: 0.65, phase: 0.7 });
     this.staticLights.push({ x: 832, y: 820, radius: 115, intensity: 0.65, phase: 2.3 });
 
-    // Mysterious Ghost Entity hovering beside the Astrolabe (no dashboard label!)
-    this.ghostContainer = this.add.container(740, 445).setDepth(18);
+    // Mysterious Multi-Frame Veiled Ghost Apparition beside the Astrolabe
+    this.ghostContainer = this.add.container(740, 442).setDepth(18);
+    const ghostShadow = this.add.ellipse(0, 48, 44, 14, 0x000000, 0.52);
     const ghostMist = this.add
-      .circle(0, 4, 42, 0xd4af6a, 0.08)
+      .image(0, 0, 'tex_glow_ghost')
+      .setDisplaySize(175, 175)
+      .setAlpha(0.45)
       .setBlendMode(Phaser.BlendModes.ADD);
 
-    const gShroud = this.add.graphics();
-    // Tall tattered funerary silhouette
-    gShroud.fillStyle(0x161412, 0.92);
-    gShroud.beginPath();
-    gShroud.moveTo(0, -34);
-    gShroud.lineTo(18, -8);
-    gShroud.lineTo(22, 28);
-    gShroud.lineTo(10, 22);
-    gShroud.lineTo(2, 32);
-    gShroud.lineTo(-8, 22);
-    gShroud.lineTo(-22, 28);
-    gShroud.lineTo(-18, -8);
-    gShroud.closePath();
-    gShroud.fillPath();
-    gShroud.lineStyle(1.3, 0x9a784c, 0.75);
-    gShroud.strokePath();
+    this.ghostSprite = this.add
+      .image(0, 0, 'tex_ghost_0')
+      .setDisplaySize(96, 118);
 
-    // Pale cracked porcelain mask
-    gShroud.fillStyle(0xd8cfc0, 0.92);
-    gShroud.fillEllipse(0, -18, 13, 17);
-    gShroud.fillStyle(0x070606, 1);
-    gShroud.fillCircle(-3, -19, 1.8);
-    gShroud.fillCircle(3, -19, 1.8);
-    gShroud.fillStyle(0xf3dfa8, 0.95);
-    gShroud.fillCircle(-3, -19, 0.7);
-    gShroud.fillCircle(3, -19, 0.7);
-
-    this.ghostContainer.add([ghostMist, gShroud]);
-    this.ghostContainer.setSize(52, 70);
+    this.ghostContainer.add([ghostShadow, ghostMist, this.ghostSprite]);
+    this.ghostContainer.setSize(76, 108);
     this.ghostContainer.setInteractive({ useHandCursor: true });
     this.ghostContainer.on('pointerdown', () => {
       if (!this.syncData?.inputLocked) this.callbacks.onInteractGhost();
@@ -742,7 +734,7 @@ class HollowExploreScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: this.ghostContainer,
-      y: 437,
+      y: 433,
       duration: 2400,
       yoyo: true,
       repeat: -1,
@@ -760,7 +752,9 @@ class HollowExploreScene extends Phaser.Scene {
     // Unsealed Spiral Stone Staircase (appears when floor is resolved)
     this.stairsContainer = this.add.container(740, 595).setDepth(15).setVisible(false);
     const stairGlow = this.add
-      .circle(0, 0, 52, 0xd4af6a, 0.18)
+      .image(0, 0, 'tex_glow_gold')
+      .setDisplaySize(150, 150)
+      .setAlpha(0.55)
       .setBlendMode(Phaser.BlendModes.ADD);
     const stairArt = this.add.graphics();
     stairArt.fillStyle(0x090807, 0.96);
@@ -797,14 +791,15 @@ class HollowExploreScene extends Phaser.Scene {
       g.fillRect(cx + ox - 1.6, cy + oy - h, 3.2, h);
 
       const flame = this.add
-        .circle(cx + ox, cy + oy - h - 2.2, 2.2, 0xfbbf24, 0.95)
+        .circle(cx + ox, cy + oy - h - 2.2, 2.0, 0xfef3c7, 0.95)
         .setDepth(16);
       const halo = this.add
-        .circle(cx + ox, cy + oy - h - 2.2, 11, 0xf59e0b, 0.16)
+        .image(cx + ox, cy + oy - h - 2.2, 'tex_glow_amber')
+        .setDisplaySize(42, 42)
+        .setAlpha(0.42)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(16);
       this.candleFlames.push({ sprite: flame, baseY: cy + oy - h - 2.2, phase: seedIdx + i * 1.3 });
-      this.candleFlames.push({ sprite: halo, baseY: cy + oy - h - 2.2, phase: seedIdx + i * 1.3 });
     }
   }
 
@@ -862,9 +857,11 @@ class HollowExploreScene extends Phaser.Scene {
     const c = this.add.container(x, y).setDepth(12);
     const lower = door.title.toLowerCase();
 
-    // Warm threshold brazier glow
+    // Soft feathered threshold brazier glow (no hard circle edge)
     const glow = this.add
-      .circle(0, 14, 58, 0xd4af6a, 0.11)
+      .image(0, 14, 'tex_glow_amber')
+      .setDisplaySize(165, 165)
+      .setAlpha(0.32)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setName('glow');
 
@@ -1010,46 +1007,27 @@ class HollowExploreScene extends Phaser.Scene {
     y: number,
   ): Phaser.GameObjects.Container {
     const c = this.add.container(x, y).setDepth(14);
-    const accent = p.kind === 'chest' ? 0xd4af6a : p.kind === 'shrine' ? 0xe59838 : 0x9a8c78;
+    const glowKey = p.kind === 'lore' ? 'tex_glow_ghost' : 'tex_glow_amber';
+    const propKey =
+      p.kind === 'lore'
+        ? 'tex_prop_stele'
+        : p.kind === 'chest'
+        ? 'tex_prop_chest'
+        : 'tex_prop_shrine';
 
-    const shadow = this.add.ellipse(0, 14, 42, 16, 0x000000, 0.6);
     const aura = this.add
-      .circle(0, 0, 32, accent, 0.12)
+      .image(0, 4, glowKey)
+      .setDisplaySize(120, 120)
+      .setAlpha(0.38)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setName('aura');
 
-    const g = this.add.graphics();
-    if (p.kind === 'lore') {
-      // Eroded Ancient Stone Stele Tablet
-      g.fillStyle(0x231f1c, 1);
-      g.fillRoundedRect(-14, -22, 28, 36, { tl: 12, tr: 12, bl: 2, br: 2 });
-      g.lineStyle(1.5, 0x8c6d46, 0.85);
-      g.strokeRoundedRect(-14, -22, 28, 36, { tl: 12, tr: 12, bl: 2, br: 2 });
-      g.lineStyle(1, 0xd4af6a, 0.45);
-      g.lineBetween(-7, -10, 7, -10);
-      g.lineBetween(-7, -3, 5, -3);
-      g.lineBetween(-7, 4, 7, 4);
-    } else if (p.kind === 'chest') {
-      // Bronze-Bound Iron Reliquary Coffer
-      g.fillStyle(0x1f1812, 1);
-      g.fillRect(-18, -10, 36, 22);
-      g.lineStyle(1.6, 0xb8935e, 0.95);
-      g.strokeRect(-18, -10, 36, 22);
-      g.lineBetween(-18, -2, 18, -2);
-      g.fillStyle(0xeed6a1, 0.9);
-      g.fillRect(-3, -4, 6, 7);
-    } else {
-      // Ritual Brazier of Silver-Gold Embers
-      g.fillStyle(0x1c1815, 1);
-      g.fillEllipse(0, 0, 34, 18);
-      g.lineStyle(1.8, 0xb8935e, 0.9);
-      g.strokeEllipse(0, 0, 34, 18);
-      g.fillStyle(0xd97706, 0.9);
-      g.fillCircle(0, -2, 7);
-    }
+    const monument = this.add
+      .image(0, -6, propKey)
+      .setDisplaySize(78, 82);
 
-    c.add([shadow, aura, g]);
-    c.setSize(48, 48);
+    c.add([aura, monument]);
+    c.setSize(68, 72);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => {
       if (!this.syncData?.inputLocked && !p.collected) {
@@ -1083,7 +1061,7 @@ class HollowExploreScene extends Phaser.Scene {
         ease: 'Cubic.easeInOut',
       });
 
-      const glow = c.getByName('glow') as Phaser.GameObjects.Arc;
+      const glow = c.getByName('glow') as Phaser.GameObjects.Image;
       const leftLeaf = c.getByName('leftLeaf') as Phaser.GameObjects.Container;
       const rightLeaf = c.getByName('rightLeaf') as Phaser.GameObjects.Container;
       const sigil = c.getByName('sigil') as Phaser.GameObjects.Text;
@@ -1104,7 +1082,7 @@ class HollowExploreScene extends Phaser.Scene {
           interior.lineStyle(2, 0xeed6a1, 0.95);
           interior.strokeCircle(0, -6, 8);
           interior.lineBetween(0, 2, 0, 24);
-          glow.setFillStyle(0xeed6a1, 0.32);
+          glow.setTexture('tex_glow_gold').setAlpha(0.65);
           tag.setText('Sanctuary Key').setColor('#f3dfa8');
         } else if (door.outcome === 'monster' || door.outcome === 'trap') {
           interior.fillStyle(0xb83239, 0.28);
@@ -1112,29 +1090,35 @@ class HollowExploreScene extends Phaser.Scene {
           interior.fillStyle(0xef4444, 1);
           interior.fillCircle(-8, 0, 2.5);
           interior.fillCircle(8, 0, 2.5);
-          glow.setFillStyle(0xb83239, 0.28);
+          glow.setTexture('tex_glow_crimson').setAlpha(0.6);
           tag.setText(door.outcome === 'monster' ? 'Abyssal Beast' : 'Blood Snare').setColor('#e06c75');
         } else {
-          glow.setFillStyle(0x8c6d46, 0.14);
+          glow.setTexture('tex_glow_amber').setAlpha(0.28);
           tag.setText(door.outcome === 'cache' ? 'Hidden Cache' : 'Hollow Ash').setColor('#a89f8d');
         }
       } else if (door.is_revealed) {
         this.tweens.add({ targets: leftLeaf, x: -29, scaleX: 0.3, duration: 440 });
         this.tweens.add({ targets: rightLeaf, x: 29, scaleX: 0.3, duration: 440 });
         sigil.setVisible(false);
-        glow.setFillStyle(0x3a322a, 0.05);
-        tag.setText('Barren Threshold').setColor('#6e6659');
+        glow.setTexture('tex_glow_ghost').setAlpha(0.1);
+        tag.setText('Beast Banished').setColor('#6e6659');
+      } else if (door.revealed_hint) {
+        leftLeaf.setPosition(-19, 8).setScale(1, 1);
+        rightLeaf.setPosition(19, 8).setScale(1, 1);
+        sigil.setVisible(true).setColor('#e06c75');
+        glow.setTexture('tex_glow_crimson').setAlpha(0.45);
+        tag.setText('Blood Omen — No Key').setColor('#e06c75');
       } else if (door.is_player_choice) {
         leftLeaf.setPosition(-19, 8).setScale(1, 1);
         rightLeaf.setPosition(19, 8).setScale(1, 1);
         sigil.setVisible(true).setColor('#f3dfa8');
-        glow.setFillStyle(0xd4af6a, 0.26);
+        glow.setTexture('tex_glow_gold').setAlpha(0.52);
         tag.setText(`${door.title} · Marked`).setColor('#eed6a1');
       } else {
         leftLeaf.setPosition(-19, 8).setScale(1, 1);
         rightLeaf.setPosition(19, 8).setScale(1, 1);
         sigil.setVisible(true).setColor('#d4af6a');
-        glow.setFillStyle(0xb8935e, 0.11);
+        glow.setTexture('tex_glow_amber').setAlpha(0.32);
         tag.setText(door.title).setColor('#a89f8d');
       }
     });
@@ -1316,15 +1300,26 @@ class HollowExploreScene extends Phaser.Scene {
       cf.sprite.y = cf.baseY + Math.sin(time * 0.015 + cf.phase) * 0.6;
     }
 
+    // Cycle Ghost spectral drapery frames smoothly
+    this.ghostAnimTimer += delta;
+    if (this.ghostAnimTimer > 280) {
+      this.ghostAnimTimer = 0;
+      this.ghostFrameIdx = (this.ghostFrameIdx + 1) % 4;
+      if (this.ghostSprite) {
+        this.ghostSprite.setTexture(`tex_ghost_${this.ghostFrameIdx}`);
+      }
+    }
+
     if (this.syncData?.inputLocked) {
       this.player.setVelocity(0, 0);
       this.player.setRotation(0);
+      this.player.setTexture('tex_pilgrim_0');
       this.promptContainer.setVisible(false);
       this.updateDarknessLightmap(time);
       return;
     }
 
-    const speed = 225;
+    const speed = 230;
     let vx = 0;
     let vy = 0;
 
@@ -1338,31 +1333,40 @@ class HollowExploreScene extends Phaser.Scene {
       const nx = vx / len;
       const ny = vy / len;
       this.player.setVelocity(nx * speed, ny * speed);
-      // Subtle natural stride sway
-      this.player.setRotation(Math.sin(time * 0.019) * 0.045);
       if (vx < -0.1) this.player.setFlipX(true);
       else if (vx > 0.1) this.player.setFlipX(false);
 
-      if (time - this.lastStepTime > 300) {
+      // Cycle 4-frame boot & cloak stride animation
+      this.walkAnimTimer += delta;
+      if (this.walkAnimTimer > 115) {
+        this.walkAnimTimer = 0;
+        this.walkFrameIdx = (this.walkFrameIdx + 1) % 4;
+        this.player.setTexture(`tex_pilgrim_${this.walkFrameIdx}`);
+      }
+
+      if (time - this.lastStepTime > 290) {
         this.lastStepTime = time;
         sfx.playStep();
       }
     } else {
       this.player.setVelocity(0, 0);
-      this.player.setRotation(0);
+      if (this.walkFrameIdx !== 0) {
+        this.walkFrameIdx = 0;
+        this.player.setTexture('tex_pilgrim_0');
+      }
     }
 
-    this.playerShadow.setPosition(this.player.x, this.player.y + 18);
+    this.playerShadow.setPosition(this.player.x - 1, this.player.y + 24);
 
-    // Reactive lantern light physics: casts slightly ahead of facing & lags organically
-    const targetLanternX = this.player.x + (this.player.flipX ? -16 : 16);
-    const targetLanternY = this.player.y + 4;
+    // Reactive lantern light physics: casts from handheld lantern & lags organically
+    const targetLanternX = this.player.x + (this.player.flipX ? -22 : 22);
+    const targetLanternY = this.player.y + 2;
     this.lanternLagX = Phaser.Math.Linear(this.lanternLagX, targetLanternX, 0.16);
     this.lanternLagY = Phaser.Math.Linear(this.lanternLagY, targetLanternY, 0.16);
 
-    const pulse = Math.sin(time * 0.009) * 6;
+    const pulse = Math.sin(time * 0.009) * 14;
     this.lanternWarmGlow.setPosition(this.lanternLagX, this.lanternLagY);
-    this.lanternWarmGlow.setRadius(172 + pulse);
+    this.lanternWarmGlow.setDisplaySize(375 + pulse, 375 + pulse);
     this.lanternCoreGlow.setPosition(this.lanternLagX, this.lanternLagY);
 
     this.updateDarknessLightmap(time);

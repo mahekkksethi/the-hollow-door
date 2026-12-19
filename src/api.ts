@@ -81,9 +81,10 @@ export const gameApi = {
       body: JSON.stringify({ mode, player_prompt: playerPrompt ?? null }),
     }),
 
-  claimRiddleReward: (sessionId: string) =>
+  claimRiddleReward: (sessionId: string, correct = true) =>
     requestJson<PublicGameSession>(`/api/session/${sessionId}/riddle-reward`, {
       method: 'POST',
+      body: JSON.stringify({ correct }),
     }),
 
   simulate: (numDoors: number, revealCount: number, trials = 5000) =>

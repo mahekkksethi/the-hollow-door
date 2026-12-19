@@ -201,7 +201,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
             >
               <HelpCircle className="w-3.5 h-3.5 text-[#b8935e]" /> Riddle
             </button>
-            {(session.active_bargain || session.level.level_number >= 5) && (
+            {(session.active_bargain || session.level.level_number >= 2) && (
               <button
                 onClick={() => onOpenGhostMode('bargain')}
                 className="inline-flex items-center gap-1.5 border border-[#992228]/70 bg-[#240d0f] px-3 py-1.5 text-[#f3dfa8] hover:border-[#c4343b] transition"
@@ -352,7 +352,13 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
 
                   {isRevealed && !isOpened && (
                     <div className="mt-0.5 text-xs italic text-[#7d7466]">
-                      Unsealed by the Ghost — only cold ash within
+                      Beast banished by the Ghost — empty cage
+                    </div>
+                  )}
+
+                  {!isRevealed && !isOpened && door.revealed_hint && !veiled && (
+                    <div className="mt-1 inline-block border border-[#992228] bg-[#260d10] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#f28b92]">
+                      ⚠ {door.revealed_hint}
                     </div>
                   )}
 

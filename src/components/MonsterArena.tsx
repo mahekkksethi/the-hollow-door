@@ -95,7 +95,15 @@ export const MonsterArena: React.FC<MonsterArenaProps> = ({
                 style={{ width: `${monsterHpPct}%` }}
               />
             </div>
-            <p className="mt-1.5 font-lore italic text-base text-[#d4af6a]">{monster.intent}</p>
+            <p
+              className={`mt-2 font-lore text-base ${
+                monster.intent.includes('LETHAL CLEAVE')
+                  ? 'font-semibold text-[#f28b92] animate-pulse'
+                  : 'italic text-[#d4af6a]'
+              }`}
+            >
+              {monster.intent}
+            </p>
           </div>
         </div>
 
@@ -148,14 +156,20 @@ export const MonsterArena: React.FC<MonsterArenaProps> = ({
           <button
             disabled={busy}
             onClick={() => triggerAction('defend')}
-            className="flex flex-col items-center border border-[#8c6d46] bg-[#181410] hover:bg-[#262019] p-3 text-[#e4dccb] transition"
+            className={`flex flex-col items-center border p-3 transition ${
+              monster.intent.includes('LETHAL CLEAVE')
+                ? 'border-[#eed6a1] bg-[#2c2214] text-[#f3dfa8] shadow-[0_0_22px_rgba(212,175,106,0.3)]'
+                : 'border-[#8c6d46] bg-[#181410] hover:bg-[#262019] text-[#e4dccb]'
+            }`}
           >
             <Shield className="w-4 h-4 mb-1 text-[#d4af6a]" />
             <span className="font-display text-xs font-bold uppercase tracking-[0.18em]">
-              Iron Ward
+              {monster.intent.includes('LETHAL CLEAVE') ? 'Parry & Riposte!' : 'Iron Ward'}
             </span>
             <span className="font-mono text-[10px] text-[#a89f8d] mt-0.5">
-              Halve Blow · +16 End
+              {monster.intent.includes('LETHAL CLEAVE')
+                ? 'Deflect Cleave · Counter DMG'
+                : 'Halve Blow · +18 End'}
             </span>
           </button>
 

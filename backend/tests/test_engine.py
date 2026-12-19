@@ -111,6 +111,14 @@ def test_full_api_game_round_and_ghost_fallback():
     assert resolve_res.status_code == 200
     final_state = resolve_res.json()
     assert final_state["did_switch"] is True
+    assert final_state["phase"] in ("resolved", "combat")
+
+    # If the 1/3 variance landed on a Hollow Stalker behind the door, fight through combat!
+    while final_state["phase"] == "combat":
+        c_res = client.post(f"/api/session/{sid}/combat", json={"action": "attack"})
+        assert c_res.status_code == 200
+        final_state = c_res.json()
+
     assert final_state["phase"] == "resolved"
 
     # Advance to Level 2
@@ -146,6 +154,22 @@ def test_pickups_inventory_and_endless_scaling():
             x["pickup_id"] == p["pickup_id"] and x["collected"]
             for x in pr.json()["pickups"]
         )
+
+    # Test Riddle Omen Sight & wrong-answer penalty
+    res_omen = client.post("/api/session/start", json={"start_level": 2})
+    sid_omen = res_omen.json()["session_id"]
+    omen_state = client.post(
+        f"/api/session/{sid_omen}/riddle-reward", json={"correct": True}
+    ).json()
+    assert any(d["revealed_hint"] is not None for d in omen_state["doors"])
+
+    res_pen = client.post("/api/session/start", json={"start_level": 2})
+    sid_pen = res_pen.json()["session_id"]
+    hp_before = res_pen.json()["player"]["hp"]
+    pen_state = client.post(
+        f"/api/session/{sid_pen}/riddle-reward", json={"correct": False}
+    ).json()
+    assert pen_state["player"]["hp"] < hp_before
 
     # Test Level 7 endless scaling
     res7 = client.post("/api/session/start", json={"start_level": 7})

@@ -53,16 +53,17 @@ export const GhostCommunionModal: React.FC<GhostCommunionModalProps> = ({
   const handleAnswerRiddle = async (idx: number) => {
     if (selectedRiddleIdx !== null || !response) return;
     setSelectedRiddleIdx(idx);
-    if (idx === response.riddle_answer_index) {
+    const isRight = idx === response.riddle_answer_index;
+    if (isRight) {
       sfx.playRelicWin();
-      try {
-        const updated = await gameApi.claimRiddleReward(session.session_id);
-        onSessionUpdate(updated);
-      } catch {
-        // ignore
-      }
     } else {
       sfx.playHit(false);
+    }
+    try {
+      const updated = await gameApi.claimRiddleReward(session.session_id, isRight);
+      onSessionUpdate(updated);
+    } catch {
+      // ignore
     }
   };
 
@@ -190,17 +191,18 @@ export const GhostCommunionModal: React.FC<GhostCommunionModalProps> = ({
                       })}
                     </div>
                     {selectedRiddleIdx !== null && (
-                      <div className="text-sm font-lore italic pt-1">
+                      <div className="text-sm font-lore pt-2 space-y-1.5 border-t border-[#342e28]">
                         {selectedRiddleIdx === response.riddle_answer_index ? (
-                          <span className="text-[#eed6a1] flex items-center gap-1.5">
-                            <Check className="w-4 h-4 text-[#d4af6a]" /> Spoken true. Warmth returns
-                            to your lungs (+Stamina & Score).
+                          <span className="text-[#eed6a1] font-semibold flex items-center gap-1.5">
+                            <Check className="w-4 h-4 text-[#d4af6a]" /> Answered True! +16
+                            Endurance, +65 Score, and a Blood Omen now marks a false door!
                           </span>
                         ) : (
-                          <span className="text-[#d17b80]">
-                            A dry laugh rattles behind the mask—count the remaining doors again.
+                          <span className="text-[#e06c75] font-semibold block">
+                            Blood-Tithe Exacted (-10 Vitality, -8 Endurance)! Study the proof below:
                           </span>
                         )}
+                        <p className="text-sm italic text-[#c8beac]">{response.subtle_clue}</p>
                       </div>
                     )}
                   </div>
