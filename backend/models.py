@@ -147,10 +147,15 @@ class PublicGameSession(BaseModel):
     ghost_line: str = ""
     ghost_mood: Literal["cryptic", "amused", "unsettling", "ominous", "merciful"] = "cryptic"
     ai_online: bool = False
+    game_mode: GameModeType = "descent"
+
+
+GameModeType = Literal["descent", "explore", "gauntlet"]
 
 
 class StartSessionRequest(BaseModel):
     start_level: int = Field(default=1, ge=1, le=10)
+    mode: GameModeType = "descent"
 
 
 class PickDoorRequest(BaseModel):

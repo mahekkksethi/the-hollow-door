@@ -1,5 +1,6 @@
 import {
   CombatActionType,
+  GameModeType,
   GhostInteractResponse,
   GhostMode,
   PublicGameSession,
@@ -25,10 +26,10 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const gameApi = {
-  startSession: (startLevel = 1) =>
+  startSession: (startLevel = 1, mode: GameModeType = 'descent') =>
     requestJson<PublicGameSession>('/api/session/start', {
       method: 'POST',
-      body: JSON.stringify({ start_level: startLevel }),
+      body: JSON.stringify({ start_level: startLevel, mode }),
     }),
 
   getSession: (sessionId: string) =>

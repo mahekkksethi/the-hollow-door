@@ -84,6 +84,7 @@ class InternalSession:
     ghost_mood: str = "cryptic"
     last_interaction_id: Optional[str] = None
     riddle_bonus_claimed: bool = False
+    game_mode: str = "descent"
 
     def to_public(self, ai_online: bool) -> PublicGameSession:
         expose_all = self.phase in ("resolved", "game_over")
@@ -107,6 +108,7 @@ class InternalSession:
             ghost_line=self.ghost_line,
             ghost_mood=self.ghost_mood,  # type: ignore[arg-type]
             ai_online=ai_online,
+            game_mode=self.game_mode,  # type: ignore[arg-type]
         )
 
 
@@ -187,7 +189,49 @@ def health_check() -> dict:
 def start_session(req: StartSessionRequest) -> PublicGameSession:
     session_id = uuid.uuid4().hex[:12]
     player = create_starting_player()
-    cfg = get_level_config(req.start_level)
+    effective_level = req.start_level
+
+    if req.mode == "explore":
+        player.max_stamina = 90
+        player.stamina = 90
+        player.inventory.append(
+            InventoryItem(
+                id="explorer_lantern_charm",
+                name="Sanctum Grace Charm",
+                kind="relic",
+                description="Explore Mode: Prevents death and boosts defence (+3 DEF, +2 LCK).",
+                defence_bonus=3,
+                luck_bonus=2,
+            )
+        )
+    elif req.mode == "gauntlet":
+        effective_level = max(3, req.start_level)
+        for item in player.inventory:
+            if item.kind == "weapon":
+                item.equipped = False
+        player.inventory.append(
+            InventoryItem(
+                id="gauntlet_silver_rapier",
+                name="Moonlit Rapier",
+                kind="weapon",
+                description="Gauntlet steel (+7 ATK, +2 LCK).",
+                attack_bonus=7,
+                luck_bonus=2,
+                equipped=True,
+            )
+        )
+        player.inventory.append(
+            InventoryItem(
+                id="gauntlet_phial_2",
+                name="Crimson Phial",
+                kind="consumable",
+                description="Restores 35 HP and 20 Endurance.",
+                heal_amount=35,
+                stamina_amount=20,
+            )
+        )
+
+    cfg = get_level_config(effective_level)
     session = InternalSession(
         session_id=session_id,
         phase="pick_initial",
@@ -195,8 +239,9 @@ def start_session(req: StartSessionRequest) -> PublicGameSession:
         player=player,
         doors=[],
         pickups=[],
+        game_mode=req.mode,
     )
-    _prepare_floor(session, req.start_level)
+    _prepare_floor(session, effective_level)
     SESSIONS[session_id] = session
     return session.to_public(GHOST.is_ai_configured)
 
@@ -376,14 +421,13 @@ def pick_initial_door(session_id: str, req: PickDoorRequest) -> PublicGameSessio
     session.phase = "decide_stay_switch"
 
     shuffle_note = (
-        f" Stone grinds as the doors permute across {len(session.shuffle_history)} swaps—track your sigil!"
+        f" Doors swapped {len(session.shuffle_history)}×—track your rune!"
         if session.shuffle_history
         else ""
     )
     session.ghost_line = (
-        f"You claimed {target.numeral} · {target.title} ({target.sigil}). "
-        f"I part the veil upon {', '.join(revealed_titles)}—only cold ash lies within.{shuffle_note} "
-        f"Will you STAY with {target.numeral}, or SWITCH?"
+        f"Banished {', '.join(revealed_titles)}.{shuffle_note} "
+        f"Stay on {target.numeral} ({session.probabilities.stay_fraction}), or Switch ({session.probabilities.switch_fraction})?"
     )
     session.ghost_mood = "unsettling" if session.shuffle_history else "amused"
 
@@ -564,10 +608,20 @@ def combat_action(session_id: str, req: CombatActionRequest) -> PublicGameSessio
         session.ghost_line = "Cowardice? No—survival is merely probability applied to pulsebeats."
         session.ghost_mood = "cryptic"
     elif state == "defeat":
-        session.phase = "game_over"
-        session.round_summary = turn_msgs[-1]
-        session.ghost_line = "Rest now beneath the flagstones. Another pilgrim already approaches the door."
-        session.ghost_mood = "ominous"
+        if session.game_mode == "explore":
+            session.player.hp = 55
+            session.player.stamina = session.player.max_stamina
+            session.active_monster = None
+            session.player.floors_cleared += 1
+            session.phase = "resolved"
+            session.round_summary = "Sanctum Grace revived your flame! The spiral stair opens."
+            session.ghost_line = "In Explore Mode, the Hollow spares your life—walk onward."
+            session.ghost_mood = "merciful"
+        else:
+            session.phase = "game_over"
+            session.round_summary = turn_msgs[-1]
+            session.ghost_line = "Rest beneath the stone. Another pilgrim approaches."
+            session.ghost_mood = "ominous"
 
     return session.to_public(GHOST.is_ai_configured)
 
@@ -648,14 +702,18 @@ def claim_riddle_reward(
         )
         session.ghost_mood = "merciful"
     else:
-        hp_toll = min(max(0, session.player.hp - 1), 10)
-        stam_toll = min(session.player.stamina, 8)
-        session.player.hp -= hp_toll
-        session.player.stamina -= stam_toll
-        session.ghost_line = (
-            f"False calculus! The stone exacts its blood-tithe (-{hp_toll} HP, -{stam_toll} Endurance)."
-        )
-        session.ghost_mood = "ominous"
+        if session.game_mode == "explore":
+            session.ghost_line = "Not quite—check the proof in the panel! (No HP penalty in Explore Mode)."
+            session.ghost_mood = "merciful"
+        else:
+            hp_toll = min(max(0, session.player.hp - 1), 10)
+            stam_toll = min(session.player.stamina, 8)
+            session.player.hp -= hp_toll
+            session.player.stamina -= stam_toll
+            session.ghost_line = (
+                f"Wrong answer! Blood-tithe exacted (-{hp_toll} HP, -{stam_toll} Endurance)."
+            )
+            session.ghost_mood = "ominous"
 
     return session.to_public(GHOST.is_ai_configured)
 

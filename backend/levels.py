@@ -180,10 +180,7 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
         has_monsters=True,
         has_bargain=False,
         ambient_tint="#b8935e",
-        intro_narration=(
-            "Three iron-bound doors bar your escape. One holds the Sanctuary Key; behind the other two, "
-            "Hollow Stalkers claw at the timber. Mark a door, watch which beast I banish, and choose wisely—wrong doors draw blood."
-        ),
+        intro_narration="One door hides the Key; two hide starving Stalkers. Loot the chest, then pick a door.",
         monsters=[MONSTER_STALKER],
     ),
     2: LevelConfig(
@@ -198,10 +195,7 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
         has_monsters=True,
         has_bargain=True,
         ambient_tint="#9a784c",
-        intro_narration=(
-            "Four arches loom above the astrolabe: one Key, two beasts, and an iron Blood-Snare. "
-            "Speak with me to solve an Omen Riddle or sign a Blood Pact before testing 3/8 odds."
-        ),
+        intro_narration="Four doors: 1 Key, 2 Beasts, 1 Trap. Open the chest for a Sabre before choosing!",
         monsters=[MONSTER_STALKER, MONSTER_SENTINEL],
         bargains=DEFAULT_BARGAINS,
     ),
@@ -217,10 +211,7 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
         has_monsters=True,
         has_bargain=True,
         ambient_tint="#d4af6a",
-        intro_narration=(
-            "Stone grinds on stone! After I banish one beast, the arches physically trade places in the dust. "
-            "Track your rune—for an armored Weeping Sentinel waits behind the false seal."
-        ),
+        intro_narration="Moving Doors! Watch your rune carefully as the stone arches swap places.",
         monsters=[MONSTER_SENTINEL],
         bargains=DEFAULT_BARGAINS,
     ),
@@ -236,10 +227,7 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
         has_monsters=True,
         has_bargain=True,
         ambient_tint="#992228",
-        intro_narration=(
-            "Four monoliths grind across the dais while chains rattle behind the oak. "
-            "Scavenge the reliquary and time your Iron Ward if a Sentinel breaks loose."
-        ),
+        intro_narration="Four shifting monoliths & armored Sentinels. Save Endurance to Parry heavy blows!",
         monsters=[MONSTER_SENTINEL, MONSTER_CHOIR],
         bargains=DEFAULT_BARGAINS,
     ),
@@ -255,10 +243,7 @@ LEVEL_CONFIGS: dict[int, LevelConfig] = {
         has_monsters=True,
         has_bargain=True,
         ambient_tint="#c4343b",
-        intro_narration=(
-            "Five towering seals encircle the altar, four of them lethal. "
-            "Without a Blood Pact or Omen Riddle to narrow the dark, even switching leaves peril in your path."
-        ),
+        intro_narration="Five shifting seals. Solve a Riddle or strike a Blood Pact to narrow the odds!",
         monsters=[MONSTER_CHOIR, MONSTER_WARDEN],
         bargains=DEFAULT_BARGAINS,
     ),

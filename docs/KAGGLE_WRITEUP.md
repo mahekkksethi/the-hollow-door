@@ -54,8 +54,8 @@ Choosing poorly—or getting caught by the `1/3` tail of variance—launches a t
    - Packaged via a multi-stage `Dockerfile` (Node 22 Vite builder → slim Python 3.12 Uvicorn runtime) into a single stateless container listening on `0.0.0.0:$PORT`.
    - Configured with `--min-instances 0` scale-to-zero economics so idle hosting costs nothing, while remaining 100% playable even after temporary event credits expire thanks to the deterministic **Sanctum Chronicle** fallback engine.
 
-4. **Google Antigravity & Google Fonts**
-   - Architected, tested (`pytest` suite covering Bayesian fractions, 300-trial host-reveal invariants, permutation preservation, Monte Carlo convergence, Omen Sight, and combat), and visually crafted inside **Google Antigravity**, paired with **Google Fonts** (`Cinzel Decorative`, `Cormorant Garamond`, `JetBrains Mono`) for its dark-manuscript identity.
+4. **Google Antigravity, Nano Banana & Google Fonts**
+   - Architected, tested (`pytest` suite covering Bayesian fractions, 300-trial host-reveal invariants, permutation preservation, Monte Carlo convergence, Omen Sight, and combat), and visually crafted inside **Google Antigravity**, with original boss paintings (*Hollow Stalker*, *Weeping Sentinel*, *Choir of Teeth*, *Abyssal Warden*) and cathedral key art created via **Google Nano Banana (Gemini Image Generation)** alongside **Google Fonts** (`Cinzel Decorative`, `Cormorant Garamond`, `JetBrains Mono`).
 
 ---
 

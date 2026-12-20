@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Shuffle,
-  ShieldAlert,
   Eye,
   HelpCircle,
   Handshake,
@@ -44,7 +43,6 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
   const [isShuffling, setIsShuffling] = useState(false);
   const [veiledIdentity, setVeiledIdentity] = useState(false);
   const [lanternPeek, setLanternPeek] = useState(false);
-  const [showMathHint, setShowMathHint] = useState(false);
 
   const animatedRoundKeyRef = useRef<string>('');
 
@@ -54,7 +52,6 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
     return map;
   }, [session.doors]);
 
-  // Step-by-step Moving Doors permutation choreography
   useEffect(() => {
     const roundKey = `${session.session_id}:L${session.level.level_number}:${session.phase}`;
 
@@ -145,126 +142,118 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
     session.phase === 'decide_stay_switch' &&
     session.level.shuffles_doors;
 
+  const stayPct = Math.round((session.probabilities?.stay_probability ?? 1 / slotOrder.length) * 100);
+  const switchPct = Math.round(
+    (session.probabilities?.switch_each_probability ?? 2 / slotOrder.length) * 100,
+  );
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 backdrop-blur-sm p-3 sm:p-6">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 backdrop-blur-sm p-3 sm:p-5">
       <motion.div
-        initial={{ opacity: 0, scale: 0.97, y: 12 }}
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97 }}
-        className="sanctum-slab ornate-corners stone-grain relative w-full max-w-5xl rounded-sm p-5 sm:p-8 max-h-[94vh] overflow-y-auto"
+        className="sanctum-slab ornate-corners stone-grain relative w-full max-w-5xl p-5 sm:p-7 max-h-[94vh] overflow-y-auto"
       >
-        {/* Ritual Header */}
-        <div className="flex items-start justify-between gap-4 border-b bronze-hairline pb-4">
-          <div>
-            <div className="flex items-center gap-3 text-[11px] font-display uppercase tracking-[0.28em] text-[#b8935e]">
-              <span>{session.level.name}</span>
-              {session.level.shuffles_doors && (
-                <span className="inline-flex items-center gap-1 border border-[#8c6d46]/50 bg-[#1a1510] px-2 py-0.5 text-[10px] text-[#eed6a1]">
-                  <Shuffle className="w-3 h-3" /> Shifting Thresholds
-                </span>
-              )}
-            </div>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-wide text-[#f3dfa8]">
-              {session.phase === 'pick_initial' && 'Mark Your First Threshold'}
-              {session.phase === 'decide_stay_switch' &&
-                (isShuffling
-                  ? `Stone Grinds Upon Stone… (${shuffleStepIdx}/${session.shuffle_history.length})`
-                  : 'A Hollow Arch Unseals — Hold Your Vow or Forsake It?')}
-              {session.phase === 'resolved' && 'Judgement of the Threshold'}
-            </h2>
+        {/* Top Row: Intuitive 3-Step Pill + Close */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bronze-hairline pb-3.5">
+          <div className="flex items-center gap-2 sm:gap-3 font-display text-xs uppercase tracking-wider">
+            <span
+              className={`px-2.5 py-1 border ${
+                session.phase === 'pick_initial'
+                  ? 'border-[#f3dfa8] bg-[#2c2214] text-[#f3dfa8] font-bold'
+                  : 'border-[#342e28] text-[#7d7466]'
+              }`}
+            >
+              1 · Pick a Door
+            </span>
+            <span className="text-[#5e482d]">→</span>
+            <span
+              className={`px-2.5 py-1 border ${
+                session.phase === 'decide_stay_switch'
+                  ? 'border-[#f3dfa8] bg-[#2c2214] text-[#f3dfa8] font-bold'
+                  : 'border-[#342e28] text-[#7d7466]'
+              }`}
+            >
+              2 · Stay or Switch!
+            </span>
+            <span className="text-[#5e482d]">→</span>
+            <span
+              className={`px-2.5 py-1 border ${
+                session.phase === 'resolved'
+                  ? 'border-[#f3dfa8] bg-[#2c2214] text-[#f3dfa8] font-bold'
+                  : 'border-[#342e28] text-[#7d7466]'
+              }`}
+            >
+              3 · Open & Survive
+            </span>
           </div>
 
-          <button
-            onClick={onClose}
-            className="border border-[#5e482d]/60 bg-[#0f0d0c] p-2 text-[#a89f8d] hover:border-[#b8935e] hover:text-[#f3dfa8] transition"
-            title="Step Back into Chamber"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Ghost Manuscript Whisper Strip */}
-        <div className="mt-4 sanctum-inset px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <p className="font-lore text-xl italic text-[#e4dccb] leading-snug">
-            “{session.ghost_line}”
-          </p>
-          <div className="flex items-center gap-2 shrink-0 font-display text-[11px] tracking-wider uppercase">
-            <button
-              onClick={() => onOpenGhostMode('whisper')}
-              className="inline-flex items-center gap-1.5 border border-[#785c3a]/60 bg-[#171310] px-3 py-1.5 text-[#d4af6a] hover:border-[#d4af6a] hover:text-[#f3dfa8] transition"
-            >
-              <Eye className="w-3.5 h-3.5" /> Whisper
-            </button>
+          <div className="flex items-center gap-2">
             <button
               onClick={() => onOpenGhostMode('riddle')}
-              className="inline-flex items-center gap-1.5 border border-[#785c3a]/60 bg-[#171310] px-3 py-1.5 text-[#e4dccb] hover:border-[#d4af6a] transition"
+              className="inline-flex items-center gap-1 border border-[#785c3a] bg-[#19140f] hover:border-[#f3dfa8] px-3 py-1 font-display text-[11px] uppercase tracking-wider text-[#eed6a1] transition"
+              title="Solve a quick riddle to mark 1 dangerous door!"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-[#b8935e]" /> Riddle
+              <HelpCircle className="w-3.5 h-3.5 text-[#d4af6a]" /> Get Door Hint
             </button>
             {(session.active_bargain || session.level.level_number >= 2) && (
               <button
                 onClick={() => onOpenGhostMode('bargain')}
-                className="inline-flex items-center gap-1.5 border border-[#992228]/70 bg-[#240d0f] px-3 py-1.5 text-[#f3dfa8] hover:border-[#c4343b] transition"
+                className="inline-flex items-center gap-1 border border-[#992228] bg-[#240d0f] hover:border-[#ef4444] px-3 py-1 font-display text-[11px] uppercase tracking-wider text-[#f3dfa8] transition"
               >
-                <Handshake className="w-3.5 h-3.5 text-[#c4343b]" /> Blood Pact
+                <Handshake className="w-3.5 h-3.5 text-[#ef4444]" /> Pact
               </button>
             )}
+            <button
+              onClick={() => onOpenGhostMode('whisper')}
+              className="inline-flex items-center gap-1 border border-[#4a4138] bg-[#12100e] hover:border-[#b8935e] px-2.5 py-1 font-display text-[11px] uppercase tracking-wider text-[#c8beac] transition"
+            >
+              <Eye className="w-3.5 h-3.5" /> Ask Ghost
+            </button>
+            <button
+              onClick={onClose}
+              className="border border-[#4a4138] bg-[#0f0d0c] p-1.5 text-[#a89f8d] hover:text-[#f3dfa8]"
+              title="Back to Room"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {/* Moving Doors Tracking Notice */}
-        <AnimatePresence>
-          {session.shuffle_history.length > 0 && session.phase === 'decide_stay_switch' && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[#8c6d46]/50 bg-[#19140f] px-4 py-2.5 text-sm text-[#e4dccb]"
+        {/* Clear, Short 1-Line Action Headline */}
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl sm:text-2xl text-[#f3dfa8]">
+              {session.phase === 'pick_initial' &&
+                'Click any door to lock in your first choice (1 Key, rest are Monsters!)'}
+              {session.phase === 'decide_stay_switch' &&
+                (isShuffling
+                  ? `Watch closely! Doors are swapping places (${shuffleStepIdx}/${session.shuffle_history.length})…`
+                  : `1 Monster Door Eliminated! Switch (${switchPct}% Key) or Stay (${stayPct}% Key)?`)}
+              {session.phase === 'resolved' && 'Door Unsealed — Spiral Stairs Open!'}
+            </h2>
+            <p className="font-lore italic text-base text-[#c8beac] mt-0.5">
+              “{session.ghost_line}”
+            </p>
+          </div>
+
+          {!isShuffling && hideRunesForTracking && (
+            <button
+              onClick={() => {
+                sfx.playGhostChime();
+                setLanternPeek(true);
+              }}
+              className="shrink-0 inline-flex items-center gap-1.5 border border-[#f3dfa8] bg-[#2e2314] px-3.5 py-2 font-display text-xs uppercase tracking-wider text-[#f3dfa8] hover:bg-[#3f301b] transition"
             >
-              <span className="flex items-center gap-2">
-                <Shuffle className={`w-4 h-4 text-[#d4af6a] ${isShuffling ? 'animate-spin' : ''}`} />
-                {isShuffling ? (
-                  <span>
-                    Follow{' '}
-                    <strong className="font-display text-[#f3dfa8]">
-                      {initialDoor?.numeral} · {initialDoor?.title}
-                    </strong>{' '}
-                    with your eyes as the monoliths trade places!
-                  </span>
-                ) : hideRunesForTracking ? (
-                  <span>
-                    Stone dust veils the carvings after {session.shuffle_history.length} permutations.
-                    Recall where <strong className="font-display text-[#f3dfa8]">{initialDoor?.numeral}</strong>{' '}
-                    settled—or raise your oil lantern.
-                  </span>
-                ) : (
-                  <span>
-                    Lantern Light Raised: Your marked door{' '}
-                    <strong className="font-display text-[#f3dfa8]">
-                      {initialDoor?.numeral} ({initialDoor?.sigil})
-                    </strong>{' '}
-                    now stands at Recess #{(initialDoor?.position ?? 0) + 1}.
-                  </span>
-                )}
-              </span>
-
-              {!isShuffling && hideRunesForTracking && (
-                <button
-                  onClick={() => {
-                    sfx.playGhostChime();
-                    setLanternPeek(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 border border-[#b8935e] bg-[#261e14] px-3 py-1 font-display text-[11px] uppercase tracking-wider text-[#f3dfa8] hover:bg-[#362a1b] transition"
-                >
-                  <Flame className="w-3.5 h-3.5 text-[#f59e0b]" /> Raise Lantern
-                </button>
-              )}
-            </motion.div>
+              <Flame className="w-4 h-4 text-[#f59e0b]" /> Reveal Door Runes
+            </button>
           )}
-        </AnimatePresence>
+        </div>
 
-        {/* Physical Architectural Doors Row */}
+        {/* Doors Grid */}
         <div
-          className={`mt-6 grid gap-4 ${
+          className={`mt-5 grid gap-4 ${
             slotOrder.length <= 3
               ? 'grid-cols-1 sm:grid-cols-3'
               : slotOrder.length === 4
@@ -290,18 +279,20 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               !busy &&
               !isShuffling;
 
-            let frameStyle = 'border-[#3d3329] hover:border-[#b8935e] bg-[#110f0e]/90';
+            let frameStyle = 'border-[#3d3329] hover:border-[#d4af6a] bg-[#110f0e]/95';
             if (isOpened && door.outcome === 'prize') {
               frameStyle =
-                'border-[#d4af6a] bg-gradient-to-b from-[#241c11] to-[#0d0b0a] shadow-[0_0_38px_rgba(212,175,106,0.25)]';
+                'border-[#f3dfa8] bg-gradient-to-b from-[#281f12] to-[#0d0b0a] shadow-[0_0_38px_rgba(243,223,168,0.28)]';
             } else if (isOpened && (door.outcome === 'monster' || door.outcome === 'trap')) {
               frameStyle =
-                'border-[#992228] bg-gradient-to-b from-[#240d0f] to-[#0d0b0a] shadow-[0_0_32px_rgba(153,34,40,0.3)]';
+                'border-[#b83239] bg-gradient-to-b from-[#260d10] to-[#0d0b0a] shadow-[0_0_32px_rgba(184,50,57,0.3)]';
             } else if (isRevealed) {
-              frameStyle = 'border-[#24201c] bg-[#090808]/80 opacity-60';
-            } else if ((isChoice && !veiled) || isWalkedUpFocus) {
+              frameStyle = 'border-[#221e1b] bg-[#090808]/75 opacity-55';
+            } else if (canResolve && !isChoice && !veiled) {
               frameStyle =
-                'border-[#d4af6a]/90 bg-gradient-to-b from-[#1d1812] to-[#0e0c0b] shadow-[0_0_26px_rgba(212,175,106,0.16)]';
+                'border-[#d4af6a] bg-gradient-to-b from-[#1f1911] to-[#0e0c0b] shadow-[0_0_24px_rgba(212,175,106,0.18)]';
+            } else if ((isChoice && !veiled) || isWalkedUpFocus) {
+              frameStyle = 'border-[#9a784c] bg-[#17130f]';
             }
 
             return (
@@ -309,17 +300,31 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                 key={door.door_id}
                 layout
                 transition={{ type: 'spring', stiffness: 230, damping: 26 }}
-                className={`relative flex flex-col items-center justify-between border p-4 transition ${frameStyle}`}
+                className={`relative flex flex-col items-center justify-between border p-3.5 transition ${frameStyle}`}
               >
-                {/* Top Carved Lintel Info */}
-                <div className="w-full flex items-center justify-between text-[11px] font-mono text-[#7d7466]">
-                  <span>RECESS {slotIdx + 1}</span>
-                  <span className="font-display tracking-widest text-[#d4af6a]">
-                    {veiled ? '—' : door.numeral}
+                {/* Top Slot + Big Clear Odds Pill */}
+                <div className="w-full flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#8f8677]">
+                    {veiled ? `Slot #${slotIdx + 1}` : `Door ${door.numeral}`}
                   </span>
+
+                  {session.phase === 'decide_stay_switch' && !isRevealed && !veiled && (
+                    <span
+                      className={`px-2 py-0.5 font-bold ${
+                        isChoice
+                          ? 'bg-[#211b15] text-[#c8beac] border border-[#5e482d]'
+                          : 'bg-[#332613] text-[#f3dfa8] border border-[#d4af6a]'
+                      }`}
+                    >
+                      {isChoice ? `${stayPct}% Key` : `★ ${switchPct}% Key`}
+                    </span>
+                  )}
+                  {isRevealed && !isOpened && (
+                    <span className="text-[10px] uppercase text-[#6e6659]">Eliminated</span>
+                  )}
                 </div>
 
-                {/* Bespoke Architectural Stone & Timber Door */}
+                {/* Clickable Ancient Door Art */}
                 <div
                   onClick={() => {
                     if (canPickInitial) {
@@ -344,69 +349,21 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   />
                 </div>
 
-                {/* Door Title & Probability Inscription */}
-                <div className="text-center w-full">
-                  <div className="font-display text-sm tracking-wide text-[#e4dccb]">
-                    {veiled ? 'Veiled Archway' : door.title}
-                  </div>
-
-                  {isRevealed && !isOpened && (
-                    <div className="mt-0.5 text-xs italic text-[#7d7466]">
-                      Beast banished by the Ghost — empty cage
-                    </div>
-                  )}
-
-                  {!isRevealed && !isOpened && door.revealed_hint && !veiled && (
-                    <div className="mt-1 inline-block border border-[#992228] bg-[#260d10] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#f28b92]">
+                {/* Short Clear Subtitle / Hint */}
+                <div className="text-center w-full min-h-[26px]">
+                  {!isRevealed && !isOpened && door.revealed_hint && !veiled ? (
+                    <div className="inline-block border border-[#b83239] bg-[#2a0d10] px-2 py-0.5 font-mono text-[10px] uppercase text-[#fca5a5]">
                       ⚠ {door.revealed_hint}
                     </div>
-                  )}
-
-                  {(session.phase === 'resolved' || isOpened) && door.outcome && (
-                    <div
-                      className={`mt-0.5 font-display text-xs uppercase tracking-widest ${
-                        door.outcome === 'prize'
-                          ? 'text-[#f3dfa8]'
-                          : door.outcome === 'monster' || door.outcome === 'trap'
-                          ? 'text-[#e06c75]'
-                          : 'text-[#a89f8d]'
-                      }`}
-                    >
-                      {door.outcome === 'prize'
-                        ? 'Sanctuary Key'
-                        : door.outcome === 'cache'
-                        ? 'Alchemical Cache'
-                        : door.outcome === 'trap'
-                        ? 'Iron Blood-Snare'
-                        : door.outcome === 'monster'
-                        ? 'Threshold Beast'
-                        : 'Barren Ash'}
+                  ) : (
+                    <div className="font-display text-xs tracking-wide text-[#c8beac]">
+                      {veiled ? 'Moved Door' : door.title}
                     </div>
                   )}
-
-                  {!veiled && isChoice && session.phase === 'decide_stay_switch' && (
-                    <div className="mt-1 font-mono text-[11px] text-[#d4af6a]">
-                      Marked Seal · {session.probabilities?.stay_fraction} (
-                      {((session.probabilities?.stay_probability ?? 1 / 3) * 100).toFixed(1)}%)
-                    </div>
-                  )}
-
-                  {!veiled &&
-                    !isChoice &&
-                    !isRevealed &&
-                    session.phase === 'decide_stay_switch' && (
-                      <div className="mt-1 font-mono text-[11px] text-[#eed6a1]">
-                        Rival Arch · {session.probabilities?.switch_fraction} (
-                        {((session.probabilities?.switch_each_probability ?? 2 / 3) * 100).toFixed(
-                          1,
-                        )}
-                        %)
-                      </div>
-                    )}
                 </div>
 
-                {/* Deliberate Ritual Action Seal */}
-                <div className="mt-3.5 w-full">
+                {/* Big Intuitive Action Button */}
+                <div className="mt-2.5 w-full">
                   {canPickInitial && (
                     <button
                       disabled={busy}
@@ -414,15 +371,15 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                         sfx.playDoorStone();
                         onPickInitial(door.door_id);
                       }}
-                      className="w-full border border-[#8c6d46]/80 bg-[#1c1611] hover:bg-[#2b2117] hover:border-[#d4af6a] py-2 font-display text-xs uppercase tracking-[0.18em] text-[#eed6a1] transition"
+                      className="w-full border border-[#b8935e] bg-[#211a12] hover:bg-[#33271a] py-2 font-display text-xs font-bold uppercase tracking-widest text-[#f3dfa8] transition"
                     >
-                      Place Seal on {door.numeral}
+                      Pick Door {door.numeral}
                     </button>
                   )}
 
                   {session.phase === 'decide_stay_switch' && isShuffling && !isRevealed && (
-                    <div className="w-full border border-[#4a4138] bg-[#12100e] py-2 text-center font-display text-[11px] uppercase tracking-widest text-[#a89f8d]">
-                      Grinding Stone…
+                    <div className="w-full border border-[#4a4138] bg-[#12100e] py-2 text-center font-display text-xs uppercase text-[#d4af6a] flex items-center justify-center gap-1.5">
+                      <Shuffle className="w-3.5 h-3.5 animate-spin" /> Swapping…
                     </div>
                   )}
 
@@ -433,25 +390,25 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                         sfx.playDoorStone();
                         onResolveFinal(door.door_id);
                       }}
-                      className={`w-full py-2 font-display text-xs uppercase tracking-[0.16em] transition ${
+                      className={`w-full py-2.5 font-display text-xs font-bold uppercase tracking-wider transition ${
                         veiled
-                          ? 'border border-[#8c6d46] bg-[#1d1712] text-[#eed6a1] hover:bg-[#2c2219]'
+                          ? 'border border-[#b8935e] bg-[#211a12] text-[#f3dfa8] hover:bg-[#33271a]'
                           : isChoice
-                          ? 'border border-[#8c6d46] bg-[#1a1510] text-[#d4af6a] hover:bg-[#282017]'
-                          : 'border border-[#d4af6a] bg-gradient-to-b from-[#332615] to-[#1e160d] text-[#f3dfa8] hover:from-[#44331c] shadow-[0_0_18px_rgba(212,175,106,0.18)]'
+                          ? 'border border-[#6e563a] bg-[#181410] text-[#c8beac] hover:bg-[#262019]'
+                          : 'border border-[#f3dfa8] bg-gradient-to-b from-[#3d2e18] to-[#241a0d] text-[#f3dfa8] hover:from-[#523e20] shadow-[0_0_20px_rgba(243,223,168,0.22)]'
                       }`}
                     >
                       {veiled
-                        ? `Unseal Recess #${slotIdx + 1}`
+                        ? `Open Slot #${slotIdx + 1}`
                         : isChoice
-                        ? `Hold Vow · Stay (${door.numeral})`
-                        : `Forsake & Switch → ${door.numeral}`}
+                        ? `Stay (${stayPct}%)`
+                        : `★ Switch Here (${switchPct}%)`}
                     </button>
                   )}
 
                   {isRevealed && session.phase === 'decide_stay_switch' && (
-                    <div className="w-full border border-[#24201c] bg-[#0c0b0a] py-2 text-center font-display text-[10px] uppercase tracking-widest text-[#5c5549]">
-                      Unsealed Void
+                    <div className="w-full border border-[#24201c] bg-[#0c0b0a] py-2 text-center font-mono text-[11px] text-[#5c5549]">
+                      Empty Cage
                     </div>
                   )}
                 </div>
@@ -460,90 +417,31 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           })}
         </div>
 
-        {/* Satisfying Visual Stay vs Switch Probability Scale */}
-        {session.probabilities && session.phase === 'decide_stay_switch' && (
-          <div className="mt-5 sanctum-inset p-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-4 font-mono">
-                <span className="text-[#a89f8d]">
-                  STAY:{' '}
-                  <strong className="text-[#d4af6a]">
-                    {session.probabilities.stay_fraction} (
-                    {(session.probabilities.stay_probability * 100).toFixed(1)}%)
-                  </strong>
-                </span>
-                <span className="text-[#4a4138]">|</span>
-                <span className="text-[#e4dccb]">
-                  SWITCH:{' '}
-                  <strong className="text-[#f3dfa8]">
-                    {session.probabilities.switch_fraction} (
-                    {(session.probabilities.switch_each_probability * 100).toFixed(1)}%)
-                  </strong>
-                </span>
-              </div>
-              <button
-                onClick={() => setShowMathHint((v) => !v)}
-                className="font-lore italic text-sm text-[#d4af6a] hover:text-[#f3dfa8] underline underline-offset-4"
-              >
-                {showMathHint ? 'Conceal Inscription' : 'Read the Conditional Proof'}
-              </button>
-            </div>
-
-            {/* Proportional Brass & Aged-Gold Balance Bar */}
-            <div className="h-2 w-full bg-[#090808] border border-[#342e28] flex overflow-hidden">
-              <div
-                className="h-full bg-[#6e563a] transition-all duration-500"
-                style={{ width: `${session.probabilities.stay_probability * 100}%` }}
-              />
-              <div
-                className="h-full bg-gradient-to-r from-[#b8935e] to-[#eed6a1] transition-all duration-500"
-                style={{ width: `${(1 - session.probabilities.stay_probability) * 100}%` }}
-              />
-            </div>
-
-            {showMathHint && (
-              <p className="pt-1 font-lore text-base text-[#c8beac] leading-relaxed">
-                {session.probabilities.explanation}
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Resolved Outcome Plaque & Descent */}
+        {/* Resolved Summary & Next Depth Button */}
         {session.phase === 'resolved' && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border border-[#b8935e]/60 bg-gradient-to-r from-[#1f1912] via-[#13100e] to-[#1f1912] p-4"
+            className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-4 border border-[#d4af6a] bg-[#1d1710] p-4"
           >
-            <p className="font-lore text-lg text-[#eed6a1]">{session.round_summary}</p>
-            <div className="flex items-center gap-3 shrink-0">
+            <p className="font-lore text-lg text-[#f3dfa8]">{session.round_summary}</p>
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 onClick={onClose}
-                className="border border-[#5e482d] bg-[#12100e] px-4 py-2 font-display text-xs uppercase tracking-wider text-[#c8beac] hover:border-[#b8935e] transition"
+                className="border border-[#5e482d] bg-[#12100e] px-3.5 py-2 font-display text-xs uppercase tracking-wider text-[#c8beac] hover:border-[#b8935e]"
               >
-                Walk Chamber
+                Explore Room
               </button>
               <button
                 disabled={busy}
                 onClick={onNextLevel}
-                className="inline-flex items-center gap-2 border border-[#eed6a1] bg-gradient-to-b from-[#3d2e1a] to-[#241a0e] px-5 py-2 font-display text-xs uppercase tracking-[0.18em] text-[#f3dfa8] hover:from-[#4f3c22] transition shadow-lg"
+                className="inline-flex items-center gap-2 border border-[#f3dfa8] bg-[#3b2c17] hover:bg-[#4f3b1f] px-5 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#f3dfa8] transition"
               >
-                Descend to Depth {session.level.level_number + 1}
+                Next Depth ({session.level.level_number + 1})
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </motion.div>
-        )}
-
-        {session.level.has_monsters && session.phase !== 'resolved' && (
-          <div className="mt-4 flex items-center gap-2 text-sm font-lore italic text-[#d17b80]">
-            <ShieldAlert className="w-4 h-4 text-[#b83239] shrink-0" />
-            <span>
-              Scratching echoes behind the oak: false thresholds at this depth may unleash starving
-              wardens. Tend your vitality before unsealing.
-            </span>
-          </div>
         )}
       </motion.div>
     </div>

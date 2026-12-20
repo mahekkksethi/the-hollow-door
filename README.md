@@ -36,6 +36,7 @@ You awaken as a **Lantern-Bearer** trapped inside **The Hollow**—an undergroun
 | Google Product / Technology | Role in *The Hollow Door* |
 | :--- | :--- |
 | **Google Gemini (`gemini-3.5-flash-lite` / `gemini-4-hydrogen`)** | Powers **The Ghost of the Threshold**—generating context-aware psychological **Whispers**, reactive taunts, and velvet-menace **Bargain** pitches that evolve with player habits. |
+| **Google Nano Banana (Gemini Image Generation)** | Created all original dark-fantasy painted boss portraits (*Hollow Stalker*, *Weeping Sentinel*, *Choir of Teeth*, *Abyssal Warden*) and the underground cathedral key art (`public/art/`). |
 | **Official Google GenAI SDK (`google-genai >= 3.8`)** | Server-side Python integration utilizing both the **Stateful Gemini Interactions API** (`client.interactions.create` with `previous_interaction_id` session memory) and structured `generate_content` JSON schema enforcement. |
 | **Structured Outputs + Pydantic Guardrails** | Every Gemini response is constrained via `response_format={"type": "text", "mime_type": "application/json", "schema": ...}` and validated by Pydantic—ensuring zero broken UI states and zero mechanical hallucinations. |
 | **Google Cloud Run (Scale-to-Zero)** | Single-container multi-stage `Dockerfile` serving both the compiled Vite/Phaser SPA and FastAPI backend on `0.0.0.0:$PORT`, scaling cleanly to `0` idle instances to preserve free-tier / event credits. |

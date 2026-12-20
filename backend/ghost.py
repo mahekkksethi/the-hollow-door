@@ -26,7 +26,7 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 GHOST_SYSTEM_INSTRUCTION = """You are THE GHOST OF THE THRESHOLD—an ancient, razor-sharp, unsettling entity inside THE HOLLOW DOOR, a dark-fantasy survival game where false doors unleash starving beasts and only conditional probability keeps a pilgrim alive.
 
 RULES OF CHARACTER:
-1. Speak in vivid, concrete dark-fantasy language (2-3 punchy sentences). Reference iron, candle-tallow, claw-marks, blood, breath, and cold odds—never modern jargon or vague filler.
+1. Speak in 1-2 short, vivid dark-fantasy sentences (MAX 28 words total!). Never write long paragraphs.
 2. React directly to the pilgrim's actual state: low HP, equipped weapon, whether they stubbornly Stay or ruthlessly Switch, and how many monsters they've slain.
 3. NEVER claim to know which specific unopened door hides the Key—you speak of conditional truth, sensory dread, and human pride.
 4. Make every Whisper feel tense, personal, and genuinely helpful or deliciously unnerving."""
@@ -52,63 +52,54 @@ def build_chamber_riddle(
     """
     catalog: list[tuple[str, list[str], int, str]] = [
         (
-            "Three doors stand shut: 1 hides the Sanctuary Key, and 2 hide starving Hollow Stalkers. "
-            "You mark Door I. Knowing where the Key rests, I chain ONE Stalker's door shut among the other two. "
-            "If you SWITCH to the other closed door, what is your chance of avoiding the remaining Stalker?",
+            "3 doors: 1 Key, 2 Stalkers. You pick Door I, and I open 1 Stalker door. What is your win chance if you SWITCH?",
             [
-                "1/3 (33.3%) — Switching makes it worse",
-                "1/2 (50.0%) — Two closed doors mean a coin flip",
-                "2/3 (66.7%) — Switching doubles your survival odds",
+                "33% (1/3)",
+                "50% (1/2)",
+                "67% (2/3) — 2× safer",
             ],
             2,
-            "Proof: Door I had a 2/3 chance of hiding a Stalker from the start. Because I could NEVER open the Key, the other closed door inherits the 2/3 chance of holding the Key—cutting your Stalker risk down to 1/3!",
+            "Door I stays at 1/3. The 2/3 chance from the other two doors concentrates onto the single remaining closed door!",
         ),
         (
-            "Four arches face you: 1 Key, 3 lethal traps & beasts. You mark Arch I (1/4 chance of Key). "
-            "I knowingly banish ONE false arch, leaving TWO rival arches still closed. "
-            "What is the exact chance the Key rests behind ONE specific rival arch if you switch?",
+            "4 doors: 1 Key, 3 hazards. You pick Door I (25%), and I open 1 false door. What is EACH rival door's Key chance?",
             [
-                "1/4 (25.0%) — Same as holding Arch I",
-                "3/8 (37.5%) — 1.5× stronger than holding Arch I",
-                "3/4 (75.0%) — Guaranteed on a single rival arch",
+                "25% (1/4)",
+                "37.5% (3/8)",
+                "75% (3/4)",
             ],
             1,
-            "Proof: Arch I keeps 1/4 (25%). The remaining 3/4 (75%) probability is split equally between the 2 remaining unchosen arches: (3/4) ÷ 2 = 3/8 (37.5%) each.",
+            "The remaining 75% (3/4) splits evenly across the 2 remaining rival doors: 37.5% (3/8) each.",
         ),
         (
-            "You mark Door I (1/3 Key). I banish Door III as a false beast-den, so Door II now holds 2/3 odds. "
-            "Suddenly the chamber grinds and swaps Door I and Door II across the wall! "
-            "Where does the 2/3 survival advantage live now?",
+            "Door II has a 67% Key chance—then the walls swap Door I and Door II! Which door has 67% now?",
             [
-                "Inside Door II's rune, wherever Door II moved",
-                "In the middle floor slot, regardless of which door slid there",
-                "The shuffle resets both closed doors to 1/2 (50%)",
+                "Door II (wherever its rune moved)",
+                "Whichever door sits on the right",
+                "Both reset to 50%",
             ],
             0,
-            "Proof: Moving stone changes coordinates, never history. Door II earned 2/3 when Door III was banished—follow Door II's carved sigil to its new recess!",
+            "Shuffling only changes positions—the 67% odds stay attached to Door II's rune!",
         ),
         (
-            "Five doors stand sealed (1 Key, 4 beasts). You mark Door I (1/5). "
-            "Suppose you sign a Blood Pact so I banish TWO false doors instead of just one! "
-            "How much does a single Switch door's Key probability jump thanks to that extra reveal?",
+            "5 doors (1 Key). A Blood Pact makes me banish 2 false doors instead of 1. Each Switch door jumps to:",
             [
-                "From 1/5 (20%) up to 1/4 (25%)",
-                "From 4/15 (26.7%) up to 2/5 (40.0%)",
-                "It stays 1/5 (20%) either way",
+                "25% (1/4)",
+                "40% (2/5) — double Stay!",
+                "20% (1/5)",
             ],
             1,
-            "Proof: With 1 reveal, 4/5 splits across 3 doors = 4/15 (26.7%). With 2 reveals, that 4/5 concentrates into just 2 doors = 2/5 (40.0%)—twice as strong as Staying (20%)!",
+            "4/5 (80%) split across just 2 remaining rival doors gives 40% (2/5) each vs 20% for Stay.",
         ),
         (
-            "A Weeping Sentinel raises its greatsword: 'LETHAL CLEAVE CHARGING' (1.65× crushing damage). "
-            "You are down to 22 Vitality and 10 Endurance. Which maneuver turns its heavy cleave against it?",
+            "A monster telegraphs 'LETHAL CLEAVE CHARGING'. Which move parries it and deals counter-damage?",
             [
-                "Strike recklessly — offense always cancels enemy attacks",
-                "Iron Ward (Defend) — parries the cleave, deals riposte damage & restores +18 Endurance",
-                "Flee at 25% odds — guaranteed escape without a scratch",
+                "Attack recklessly",
+                "Defend (Parry & Riposte)",
+                "Skip turn",
             ],
             1,
-            "Proof: Raising Iron Ward against a telegraphed Lethal Cleave parries the blow to chip damage, triggers a counter-riposte (-2 Monster DEF), and restores +18 Endurance!",
+            "Defending against a Lethal Cleave parries the heavy hit, deals riposte damage, and restores +18 Endurance!",
         ),
     ]
 

@@ -1,3 +1,4 @@
+export type GameModeType = 'descent' | 'explore' | 'gauntlet';
 export type DoorOutcomeType = 'prize' | 'empty' | 'monster' | 'cache' | 'trap';
 export type RoundPhase = 'pick_initial' | 'decide_stay_switch' | 'combat' | 'resolved' | 'game_over';
 export type GhostMode = 'whisper' | 'riddle' | 'bargain';
@@ -140,6 +141,7 @@ export interface PublicGameSession {
   ghost_line: string;
   ghost_mood: 'cryptic' | 'amused' | 'unsettling' | 'ominous' | 'merciful';
   ai_online: boolean;
+  game_mode?: GameModeType;
 }
 
 export interface GhostInteractResponse {

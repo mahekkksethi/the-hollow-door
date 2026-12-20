@@ -634,6 +634,66 @@ class HollowExploreScene extends Phaser.Scene {
       ctx.lineWidth = 3;
       ctx.strokeRect(92, 184, WORLD_W - 184, WORLD_H - 256);
 
+      // West Wing: Sunken Dark-Water Reflection Basin & Mossy Stones
+      ctx.fillStyle = '#070c10';
+      ctx.fillRect(168, 285, 118, 175);
+      const waterGrad = ctx.createLinearGradient(168, 285, 286, 460);
+      waterGrad.addColorStop(0, 'rgba(26, 42, 52, 0.75)');
+      waterGrad.addColorStop(0.5, 'rgba(12, 20, 26, 0.9)');
+      waterGrad.addColorStop(1, 'rgba(212, 175, 106, 0.08)');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(172, 289, 110, 167);
+      ctx.strokeStyle = '#3d352b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(168, 285, 118, 175);
+      // Subtle water ripple glints
+      ctx.strokeStyle = 'rgba(228, 220, 203, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(190, 330);
+      ctx.lineTo(245, 330);
+      ctx.moveTo(205, 385);
+      ctx.lineTo(265, 385);
+      ctx.moveTo(188, 425);
+      ctx.lineTo(232, 425);
+      ctx.stroke();
+
+      // East Wing: Ancient Fallen Armory & Iron Floor Grate
+      ctx.fillStyle = '#090808';
+      ctx.fillRect(1194, 295, 110, 150);
+      ctx.strokeStyle = '#4a3f34';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(1194, 295, 110, 150);
+      for (let gx = 1210; gx < 1295; gx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 297);
+        ctx.lineTo(gx, 443);
+        ctx.stroke();
+      }
+      // Crossed bronze spears & weathered round shield beside the grate
+      ctx.strokeStyle = '#8c6d46';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(1210, 315);
+      ctx.lineTo(1288, 425);
+      ctx.moveTo(1288, 315);
+      ctx.lineTo(1210, 425);
+      ctx.stroke();
+      ctx.fillStyle = '#292018';
+      ctx.beginPath();
+      ctx.arc(1249, 370, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#b8935e';
+      ctx.stroke();
+
+      // Glowing Golden Waystone Footprints along Runner guiding player North
+      [735, 675, 615, 345, 295].forEach((wy) => {
+        ctx.fillStyle = 'rgba(212, 175, 106, 0.16)';
+        ctx.beginPath();
+        ctx.arc(740, wy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       // Scattered rubble & bone/stone fragments in shadowy corners
       const debrisSpots = [
         [135, 225],
@@ -1026,7 +1086,24 @@ class HollowExploreScene extends Phaser.Scene {
       .image(0, -6, propKey)
       .setDisplaySize(78, 82);
 
-    c.add([aura, monument]);
+    // Subtle intuitive 1-word bronze hint label under uncollected items
+    const shortHint =
+      p.kind === 'chest' ? 'LOOT CHEST' : p.kind === 'shrine' ? 'HEAL' : 'CLUE';
+    const hintText = this.add
+      .text(0, 36, shortHint, {
+        fontFamily: 'Cinzel, serif',
+        fontSize: '10px',
+        color: '#d4af6a',
+      })
+      .setOrigin(0.5)
+      .setName('hintLabel');
+
+    // Pulsing golden interaction ring so players instantly spot interactive props
+    const ring = this.add.graphics().setName('ring');
+    ring.lineStyle(1.2, 0xd4af6a, 0.45);
+    ring.strokeCircle(0, 16, 26);
+
+    c.add([aura, ring, monument, hintText]);
     c.setSize(68, 72);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => {
@@ -1127,8 +1204,12 @@ class HollowExploreScene extends Phaser.Scene {
       const entry = this.pickupContainers.get(p.pickup_id);
       if (!entry) return;
       entry.container.setAlpha(p.collected ? 0.28 : 1);
-      const aura = entry.container.getByName('aura') as Phaser.GameObjects.Arc;
+      const aura = entry.container.getByName('aura') as Phaser.GameObjects.Image;
+      const hintLabel = entry.container.getByName('hintLabel') as Phaser.GameObjects.Text;
+      const ring = entry.container.getByName('ring') as Phaser.GameObjects.Graphics;
       if (aura) aura.setVisible(!p.collected);
+      if (hintLabel) hintLabel.setVisible(!p.collected);
+      if (ring) ring.setVisible(!p.collected);
     });
 
     if (this.stairsContainer) {

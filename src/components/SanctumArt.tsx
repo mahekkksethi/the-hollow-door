@@ -390,79 +390,35 @@ export const GhostApparitionPortrait: React.FC<{ mood?: string }> = () => (
 export const MonsterIllustration: React.FC<{
   silhouette: 'stalker' | 'sentinel' | 'choir' | 'warden';
 }> = ({ silhouette }) => {
-  return (
-    <svg viewBox="0 0 180 180" className="w-40 h-40 sm:w-44 sm:h-44">
-      <defs>
-        <radialGradient id="bloodHalo" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#992228" stopOpacity="0.38" />
-          <stop offset="70%" stopColor="#2b1214" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#050506" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="90" cy="90" r="82" fill="url(#bloodHalo)" />
+  const artMap: Record<'stalker' | 'sentinel' | 'choir' | 'warden', string> = {
+    stalker: '/art/hollow_stalker.png',
+    sentinel: '/art/weeping_sentinel.png',
+    choir: '/art/choir_of_teeth.png',
+    warden: '/art/abyssal_warden.png',
+  };
 
-      {silhouette === 'sentinel' ? (
-        /* Weeping Sentinel: Towering cracked plate-armor knight with greatsword */
-        <g>
-          <path
-            d="M90 18 L112 42 L138 52 L130 150 L50 150 L42 52 L68 42 Z"
-            fill="#141210"
-            stroke="#8c6d46"
-            strokeWidth="2"
-          />
-          <path d="M90 32 L90 164" stroke="#b8935e" strokeWidth="3" />
-          <path d="M72 68 L108 68" stroke="#b8935e" strokeWidth="2.5" />
-          <circle cx="82" cy="44" r="3" fill="#c4343b" />
-          <circle cx="98" cy="44" r="3" fill="#c4343b" />
-          <path d="M82 47 L82 62 M98 47 L98 62" stroke="#7f1d22" strokeWidth="1.4" />
-        </g>
-      ) : silhouette === 'choir' ? (
-        /* Choir of Teeth: Broken brass halo & multi-eyed reliquary horror */
-        <g>
-          <circle cx="90" cy="78" r="52" fill="none" stroke="#8c6d46" strokeWidth="1.6" strokeDasharray="8 5" />
-          <path
-            d="M52 46 Q90 16 128 46 L136 146 Q90 162 44 146 Z"
-            fill="#120d0d"
-            stroke="#992228"
-            strokeWidth="2"
-          />
-          <circle cx="74" cy="70" r="4" fill="#eed6a1" />
-          <circle cx="90" cy="58" r="4.5" fill="#c4343b" />
-          <circle cx="106" cy="70" r="4" fill="#eed6a1" />
-          <path
-            d="M64 104 L72 94 L80 106 L90 92 L100 106 L108 94 L116 104"
-            stroke="#e4dccb"
-            strokeWidth="2"
-            fill="none"
-          />
-        </g>
-      ) : silhouette === 'warden' ? (
-        /* Abyssal Warden: Crowned threshold executioner */
-        <g>
-          <path
-            d="M66 28 L76 14 L90 26 L104 14 L114 28 L138 66 L126 156 L54 156 L42 66 Z"
-            fill="#110e0d"
-            stroke="#d4af6a"
-            strokeWidth="2"
-          />
-          <circle cx="81" cy="54" r="3.5" fill="#ef4444" />
-          <circle cx="99" cy="54" r="3.5" fill="#ef4444" />
-          <path d="M32 48 L148 128" stroke="#9a784c" strokeWidth="2.4" />
-        </g>
-      ) : (
-        /* Hollow Stalker: Gaunt horned bone-hound with brass-locked ribs */
-        <g>
-          <path
-            d="M54 22 L70 54 L110 54 L126 22 L140 82 L124 152 L56 152 L40 82 Z"
-            fill="#120f0e"
-            stroke="#992228"
-            strokeWidth="2"
-          />
-          <circle cx="76" cy="74" r="4" fill="#ef4444" />
-          <circle cx="104" cy="74" r="4" fill="#ef4444" />
-          <path d="M68 106 L112 106 M72 118 L108 118 M76 130 L104 130" stroke="#785c3a" strokeWidth="1.8" />
-        </g>
-      )}
-    </svg>
+  return (
+    <div className="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center select-none">
+      {/* Subtle pulsing crimson backlight */}
+      <div
+        className="pointer-events-none absolute inset-2 rounded-full blur-2xl opacity-45"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(184, 50, 57, 0.55) 0%, rgba(15, 10, 10, 0) 72%)',
+        }}
+      />
+      <img
+        src={artMap[silhouette] ?? '/art/hollow_stalker.png'}
+        alt={silhouette}
+        draggable={false}
+        className="relative z-10 w-full h-full object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.95)]"
+        style={{
+          WebkitMaskImage:
+            'radial-gradient(circle at center, rgba(0,0,0,1) 58%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,0) 98%)',
+          maskImage:
+            'radial-gradient(circle at center, rgba(0,0,0,1) 58%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,0) 98%)',
+        }}
+      />
+    </div>
   );
 };
