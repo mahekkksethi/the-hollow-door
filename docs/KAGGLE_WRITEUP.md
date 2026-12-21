@@ -1,65 +1,148 @@
-# THE HOLLOW DOOR — Kaggle Hackathon Writeup
+# THE HOLLOW DOOR
+### A Dark-Fantasy Survival Game Where Probability Becomes a Matter of Life and Death
 
 ## 1. Vision: Turning Conditional Probability into Psychological Survival
 
-Most interactive demonstrations of the **Monty Hall Problem** treat probability like a sterile spreadsheet: click three boxes, read a percentage, repeat. **THE HOLLOW DOOR** asks a far more visceral question:
+Most demonstrations of the Monty Hall Problem treat probability like a spreadsheet: choose a box, reveal a percentage, repeat.
 
-> *Can you still trust Bayes' Theorem when the stone doors physically grind and swap places in the dark, starving beasts pace behind every false arch, and an ancient Ghost remembers every time pride made you stay?*
+THE HOLLOW DOOR asks a different question:
 
-**THE HOLLOW DOOR** is an original browser-based 2D dark-fantasy psychological horror and probability survival game built from scratch with **Phaser 3**, **React + TypeScript**, **FastAPI + Pydantic**, **Google Gemini (`google-genai` SDK)**, and **Google Cloud Run**. Every visual asset, multi-frame sprite, subterranean lightmap, architectural door, and Web Audio sound effect is procedurally crafted in code with zero proprietary third-party art.
+*Can you still trust mathematics when ancient stone doors shift in the darkness, monsters wait behind false choices, and a mysterious Ghost remembers every decision you've made?*
 
----
+THE HOLLOW DOOR is an original browser-based, 2D dark-fantasy psychological horror and probability survival game. It transforms the classical Monty Hall Problem into an immersive experience combining exploration, Bayesian reasoning, resource management, combat and AI-powered storytelling.
 
-## 2. Core Gameplay & Real Survival Stakes
+Built with Phaser 3, React, TypeScript, FastAPI and Google's GenAI technology, the game places players in the role of a Lantern-Bearer descending into an ancient subterranean world. Every decision carries uncertainty, and understanding probability can mean the difference between discovering a Sanctuary Key and encountering something far more dangerous.
 
-Players awaken as a **Lantern-Bearer** inside **The Hollow**—a full-bleed underground stone chamber rendered in deep obsidian, weathered basalt, tarnished bronze, aged gold, and dried crimson.
+## 2. Core Gameplay: An Expedition into the Unknown
 
-### A. Atmospheric 2D Exploration (`Phaser 3`)
-- **Living Subterranean Architecture**: Players walk freely (`WASD` / Arrows) across irregular cracked flagstones past fluted columns, broken classical statues, hanging iron chains, tallow candle clusters, and drifting fog ribbons.
-- **Reactive Oil-Lantern Lightmap**: A real-time canvas darkness veil shrouds the chamber while the pilgrim's swinging oil lantern carves a warm, flickering pool of light that leads and lags organically with movement.
-- **Meaningful Scavenging**: Before testing the doors, players inspect **Inscribed Steles**, crack open **Tarnished Reliquaries** to claim weapons (*Threshold Sabre*, *Ashen Buckler*, *Crimson Phials*), and warm their hands at **Silver Ash Braziers**.
+Players awaken inside The Hollow, an underground sanctuary of ancient stone chambers, mysterious relics, shifting architecture and dangerous creatures.
 
-### B. Escalating Generalized Monty Hall Trials
-Every chamber seals a single **Sanctuary Key** alongside lethal hazards (`Hollow Stalkers`, `Weeping Sentinels`, `Choirs of Teeth`, and `Iron Blood-Snares`):
-- **Depth I — The Beginning (`3 Doors, 1 Reveal`)**: Classical Monty Hall (`1/3` Stay vs `2/3` Switch) with real stakes from the very first round—false doors unleash a live **Hollow Stalker** ambush.
-- **Depth II — Four Arches of Iron (`4 Doors, 1 Reveal`)**: Posterior probability concentrates to `3/8` (`37.5%`) per rival arch vs `1/4` (`25.0%`) for holding, while unlocking **Blood Bargains** and **Blood-Snare** traps.
-- **Depth III — The Moving Doors (`Permutation Tracking`)**: After the Ghost banishes a false door, the stone monoliths physically swap recesses across the wall in billowing dust. Because probability belongs to a door's **immutable carved sigil** (`🜂, 🜄, 🜁`) rather than its floor slot, players must track moving identities or spend lantern focus to unveil runes.
-- **Depths IV–VI+ — Endless Deep Hollow**: Scales to `5–6` shuffling monoliths, multi-door reveals (`k = 2`), and lethal wardens.
-- **Treatise of the Astrolabe (`POST /api/simulate`)**: An in-game Monte Carlo lab runs `6,000+` live server trials for any `(N, k)` configuration so players and judges can empirically verify exact Bayesian win rates (`1/N` vs `(N - 1) / [N · (N - 1 - k)]`).
+### A. Atmospheric 2D Exploration
 
-### C. Telegraphed Turn-Based Combat
-Choosing poorly—or getting caught by the `1/3` tail of variance—launches a tactical boss-style duel:
-- **Enemy Intent Telegraphing**: Monsters telegraph upcoming maneuvers such as **`LETHAL CLEAVE CHARGING`** (`1.65×` crushing damage) or **`ABYSSAL HOWL`** (Endurance drain).
-- **Iron Parry & Riposte**: Timing **Iron Ward (`Defend`)** against a Lethal Cleave deflects the blow to chip damage, recovers `+18 Endurance`, and triggers a counter-riposte that cracks monster armour (`-2 DEF`), turning `Strike`, `Iron Ward`, `Satchel Phials`, and stamina-based `Flee` odds into tense survival choices.
+Powered by Phaser 3, the game features a top-down environment navigated using WASD or arrow keys.
 
----
+Players explore chambers illuminated by a flickering lantern, discover inscriptions, interact with ancient relics, collect weapons and healing resources, and uncover clues left behind by previous travellers.
 
-## 3. Vivid Use of Google Products & AI Architecture
+The visual identity combines obsidian stone, weathered architecture, tarnished bronze and atmospheric lighting. Original dark-fantasy artwork, including monster portraits and environmental key art, was generated using Google Nano Banana.
 
-**THE HOLLOW DOOR** is deeply built around Google's modern AI and serverless stack:
+Exploration is not merely decorative: discovering resources and clues can influence how players approach subsequent encounters.
 
-1. **Official Google GenAI SDK (`google-genai >= 3.8`) & Gemini Models (`gemini-3.5-flash-lite` / `gemini-4-hydrogen`)**
-   - Powers **The Ghost of the Threshold** strictly on the server side (`backend/ghost.py`), keeping API keys completely out of the browser bundle.
-   - Uses the **Stateful Gemini Interactions API** (`client.interactions.create` chained via `previous_interaction_id`) so the Ghost remembers the pilgrim's Stay/Switch tendencies, wounds, slain beasts, and past bargains across floors, with automatic fallback to unary `client.models.generate_content`.
+### B. The Monty Hall Trials
 
-2. **Structured JSON Outputs & Zero-Hallucination Separation**
-   - Every Gemini call enforces `GhostStructuredOutput.model_json_schema()` (`application/json`) and validates responses through **Pydantic v2**.
-   - **Strict Mechanical Isolation**: Hidden door assignments are owned 100% by Python (`backend/probability.py`) and are **never passed into Gemini prompts**. Gemini cannot leak, alter, or hallucinate prize locations, odds, or combat numbers.
-   - **Three High-Stakes Communion Modes**:
-     - **Whisper**: Freeform dialogue and psychological reads reacting to your weapons, scars, and Stay/Switch ratio.
-     - **Riddle (Blood Omen Sight)**: Verified chamber riddles with step-by-step mathematical proofs; answering true marks one unopened false door with a **Blood Omen Warning**, while answering false exacts a `-10 HP` blood-tithe.
-     - **Bargain**: Tempting narrative framing around server-enforced pacts (e.g., bleeding `18 HP` to force `+1 Extra Revealed Door`, jumping 5-door switch odds from `26.7%` to `40.0%`).
+At the heart of the game lies a sequence of increasingly challenging probability trials.
 
-3. **Google Cloud Run, Cloud Build & Artifact Registry**
-   - Packaged via a multi-stage `Dockerfile` (Node 22 Vite builder → slim Python 3.12 Uvicorn runtime) into a single stateless container listening on `0.0.0.0:$PORT`.
-   - Configured with `--min-instances 0` scale-to-zero economics so idle hosting costs nothing, while remaining 100% playable even after temporary event credits expire thanks to the deterministic **Sanctum Chronicle** fallback engine.
+Every chamber contains a hidden Sanctuary Key behind one of several doors. Players select a door, after which an informed host reveals one or more losing alternatives. The player must decide whether to stay or switch.
 
-4. **Google Antigravity, Nano Banana & Google Fonts**
-   - Architected, tested (`pytest` suite covering Bayesian fractions, 300-trial host-reveal invariants, permutation preservation, Monte Carlo convergence, Omen Sight, and combat), and visually crafted inside **Google Antigravity**, with original boss paintings (*Hollow Stalker*, *Weeping Sentinel*, *Choir of Teeth*, *Abyssal Warden*) and cathedral key art created via **Google Nano Banana (Gemini Image Generation)** alongside **Google Fonts** (`Cinzel Decorative`, `Cormorant Garamond`, `JetBrains Mono`).
+**Depth I — The Beginning**
 
----
+Three stationary doors introduce the classical Monty Hall Problem. Staying preserves a 1/3 probability of winning, while switching increases the probability to 2/3.
 
-## 4. Summary of Engineering Verification
+**Depth II — Four Arches of Iron**
 
-- **Mathematical Exactness**: Automated unit and Monte Carlo tests verify that informed reveals never expose the player's pick or the Sanctuary Key, permutations preserve door identity, and empirical win rates converge tightly to `1/N` and `(N - 1) / [N · (N - 1 - k)]`.
-- **Resilience & Portability**: Graceful timeouts (`6.5s`), per-session rate guards, zero client secret exposure, and full offline playability ensure every judge and player experiences a responsive, atmospheric journey into **The Hollow**.
+Four doors introduce generalized probability. With one informed losing door revealed, switching to either one particular remaining rival door gives a probability of 3/8, while holding the original choice retains 1/4.
+
+**Depth III — The Moving Doors**
+
+The architecture itself becomes an adversary. After a losing door is revealed, the remaining doors physically exchange positions. Players must track their immutable identities rather than relying on where a door originally stood.
+
+**Deeper Chambers**
+
+Later stages introduce additional doors, multiple reveals, more complex permutations, hazards and increasingly dangerous encounters.
+
+**The Astrolabe of Probability**
+
+An in-game Monte Carlo simulation tool allows players to experiment with different numbers of doors and reveals. By running thousands of trials, players can compare empirical outcomes against theoretical Bayesian probabilities.
+
+The intention is to make probability something players experience, investigate and verify rather than simply read about.
+
+### C. Combat and Survival
+
+A wrong decision can trigger an encounter with the creatures inhabiting The Hollow.
+
+Players face enemies such as the Hollow Stalker, Weeping Sentinel, Choir of Teeth and Abyssal Warden.
+
+Combat uses a turn-based system involving attacks, defensive actions, stamina, healing resources and escape decisions.
+
+Enemy attacks can be telegraphed, allowing players to respond strategically. A successful defensive action against a powerful attack can reduce incoming damage and create an opportunity for a counterattack.
+
+Health, stamina, equipment and resources become part of the larger survival experience.
+
+## 3. The Ghost: Where Artificial Intelligence Meets Storytelling
+
+The Ghost of the Threshold is more than a conventional tutorial character. It is the mysterious presence guiding players through The Hollow.
+
+Through three interaction modes, players can seek information, solve riddles or negotiate dangerous bargains.
+
+- **Whisper:** Receive cryptic hints and narrative responses.
+- **Riddle:** Solve mathematical and environmental puzzles to uncover useful clues.
+- **Bargain:** Accept narrative trade-offs involving health, resources or advantages in future encounters.
+
+The project integrates Google's official `google-genai` Python SDK to support AI-powered narrative interactions through the backend.
+
+Structured outputs are validated using Pydantic, helping maintain consistent dialogue responses.
+
+An important architectural decision separates generative AI from deterministic game mechanics. Prize placement, host reveals, probability calculations and combat outcomes belong to the Python game engine. The language model provides narrative depth but does not determine hidden outcomes or change the mathematical rules.
+
+An offline fallback also allows the core experience to remain playable without a configured Gemini API key.
+
+## 4. Google Technology and Development Stack
+
+Google's ecosystem played an important role in the project's development and creative direction.
+
+**Google Gemini and the GenAI SDK**
+
+Used to build the optional AI-driven Ghost interaction system, enabling contextual narrative responses while keeping game mechanics independently controlled.
+
+**Google Nano Banana**
+
+Used to generate original dark-fantasy artwork, including the game's monster portraits and cathedral-inspired environmental artwork.
+
+**Google Antigravity**
+
+Served as the agentic development environment, supporting implementation, code integration, debugging and iteration across the frontend and backend.
+
+**Google Fonts**
+
+Typography choices such as Cinzel Decorative, Cormorant Garamond and JetBrains Mono help establish the game's distinctive visual identity.
+
+**Backend and Deployment**
+
+The application uses FastAPI and Pydantic for backend services, with React, TypeScript and Phaser 3 powering the frontend. Docker packages the application into a portable deployment.
+
+The public version is deployed on Render, while the repository retains its Docker configuration for portability.
+
+## 5. Engineering Challenges and Mathematical Integrity
+
+One of the central engineering challenges was translating a probability puzzle into interactive mechanics without compromising its mathematical correctness.
+
+The host must follow an informed reveal policy: it cannot reveal the player's selected door or the hidden winning door.
+
+For a game with N doors, one winning door and k informed losing reveals, the probability of switching to one uniformly selected remaining rival door is:
+
+\[
+P(\text{switch to one door}) =
+\frac{N-1}{N(N-1-k)}
+\]
+
+This is distinct from the probability of switching to any of the remaining unopened alternatives collectively.
+
+Moving Doors introduces another challenge: physical position must not be confused with door identity. The game therefore tracks door identities independently of their changing positions.
+
+The project also separates deterministic game logic from AI-generated narrative, ensuring that probability and combat outcomes remain under application control.
+
+Automated tests cover probability calculations, host-reveal constraints, door permutations, simulation behaviour and combat mechanics.
+
+## 6. Conclusion
+
+THE HOLLOW DOOR explores how mathematics can become part of an experience rather than remain confined to a classroom exercise.
+
+By combining Bayesian reasoning with exploration, psychological horror, survival mechanics and AI-powered storytelling, the project transforms a familiar probability problem into a world of uncertainty and consequential decisions.
+
+In The Hollow, the player is free to choose a door.
+
+The mathematics determines what happens next.
+
+**Experience the game**
+
+- Live project: https://the-hollow-door.onrender.com
+- Public source code: https://github.com/mahekkksethi/the-hollow-door
