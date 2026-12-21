@@ -147,10 +147,10 @@ gcloud run deploy the-hollow-door \
 
 ## 📦 Hackathon Deliverables Index
 
-- **Kaggle Writeup (`< 1,500 words`)**: [`docs/KAGGLE_WRITEUP.md`](docs/KAGGLE_WRITEUP.md)
+- **Kaggle Writeup (`< 1,500 words`)**: 
 - **Public GitHub Repository**: [`https://github.com/mahekkksethi/the-hollow-door`](https://github.com/mahekkksethi/the-hollow-door)
-- **Demo Video Recording Script**: [`docs/DEMO_CHECKLIST.md`](docs/DEMO_CHECKLIST.md)
-- **Container & Cloud Run Spec**: [`Dockerfile`](Dockerfile)
+- **DWebssite Link**: https://the-hollow-door.onrender.com
+
 
 ---
 
